@@ -2,10 +2,6 @@
 
 A curated collection of Agent Skills for software engineering. The focus is on workflows that make reviews, debugging, and refactoring more reliable, with examples that show what each skill changes.
 
-## Status
-
-This repository is at the setup stage. No skills are published yet. Skills will be added individually after review, not imported as a whole upstream collection.
-
 ## Layout
 
 Each published skill will live in `skills/<skill-name>/` with a `SKILL.md` entry point. References, examples, and scripts belong alongside a skill only when they help someone use or evaluate it. The portable core follows the [Agent Skills specification](https://agentskills.io/specification); installation depends on the agent you use.

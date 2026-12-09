@@ -9,4 +9,4 @@ Reviewed revision [3da62bf3fcfd2034de41f30d920d2739e566171f](https://github.com/
 | [SKILL.md](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/SKILL.md) | [SKILL.md](SKILL.md) |
 | [LICENSE](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/LICENSE) | [LICENSE](LICENSE) |
 
-Adapts small, auditable commits and worktree cleanup. Publishes a working branch through a draft PR and checks the remote before cleanup.
+Adapts small, auditable commits and worktree cleanup. Publishes a working branch through a draft PR, mentions the configured reviewer, and checks the remote before cleanup.

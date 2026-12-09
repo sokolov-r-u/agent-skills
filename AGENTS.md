@@ -16,4 +16,6 @@ Before copying, adapting, bundling, or publishing any content from an external r
 
 ## Review and verification
 
+Mention @sokolov-r-u for review in the description of new pull requests, including drafts.
+
 Keep the source import and local adaptations in separate commits when copying licensed material so the changes can be reviewed and updated independently. Verify the skill's name and frontmatter, relative links, and at least one realistic example. Record what you actually checked and what remains unverified. Keep architectural choices and publication decisions with the maintainer.

@@ -10,3 +10,5 @@ Reviewed revision [3da62bf3fcfd2034de41f30d920d2739e566171f](https://github.com/
 | [LICENSE](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/LICENSE) | [LICENSE](LICENSE) |
 
 Adapts small, auditable commits and worktree cleanup. Publishes a working branch through a draft PR, mentions the authenticated PR creator, and checks the remote before cleanup.
+
+The local publishing workflow requires relevant tests, review of the final diff, and a focused security review when the change could affect security. It supports the review capabilities available in the current agent.

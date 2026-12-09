@@ -2,7 +2,7 @@
 
 ## Scope
 
-Build a curated public collection, not a bulk mirror. Add or adapt one skill at a time. Keep `skills/<skill-name>/SKILL.md` self-contained and use relative references only where they are needed. Do not claim a skill was tested or works in a particular agent without evidence.
+Build a curated public collection, not a bulk mirror. Keep `skills/<skill-name>/SKILL.md` self-contained and use relative references only where they are needed. Do not claim a skill was tested or works in a particular agent without evidence.
 
 ## Third-party material: required checks before import
 

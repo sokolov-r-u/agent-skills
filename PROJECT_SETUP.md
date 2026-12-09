@@ -16,6 +16,8 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 | --- | --- |
 | [Agent loop](skills/agent-loop/SKILL.md) | When implementation needs plan approval, where plans and decisions live, required checks and review, and when PR publication is authorized. |
 | [Architecture](skills/architecture/SKILL.md) | Where design decisions and contracts live, who approves affected design decisions, and which compatibility or migration requirements apply. |
+| [Debugging](skills/debugging/SKILL.md) | How to reproduce failures and find logs or test reports, and which checks confirm fixes. |
+| [Discuss](skills/discuss/SKILL.md) | Where specifications live, how to record changes to existing behavior, and who resolves open decisions. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Where to record specs and plans, how acceptance is verified, and when to wait for approval before implementation. |
 | [TDD](skills/tdd/SKILL.md) | The regression and test-quality rules above, where tests live, and commands for focused and broader checks. |
 | [Refactoring](skills/refactoring/SKILL.md) | Which contracts and compatibility guarantees to preserve and which tests or commands establish the behavioral baseline. |

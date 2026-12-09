@@ -9,4 +9,6 @@ Reviewed revision: [`3da62bf3fcfd2034de41f30d920d2739e566171f`](https://github.c
 | [`SKILL.md`](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/SKILL.md) | [SKILL.md](SKILL.md) |
 | [`LICENSE`](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/LICENSE) | [LICENSE](LICENSE) |
 
-The import preserves the upstream MIT license and Robert C. Martin's copyright notice. The skill and license are copied verbatim. Companion tools and their files are outside the import.
+The import preserves the upstream MIT license and Robert C. Martin's copyright notice. The initial import copied the skill and license verbatim. Companion tools and their files are outside the import.
+
+The local adaptation preserves the three upstream phases. It adds architecture and migration decision criteria, distinguishes bug reproduction from refactoring baselines, scopes metric tools to suitable projects, and defers Git operations to project rules and user authorization.

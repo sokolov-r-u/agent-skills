@@ -1,152 +1,31 @@
 ---
 name: ub-mode
-description: >
-  Follow the reduced principles when writing or changing code. Every change
-  follows First Make it Work, then Then Make it Right, then Follow Practice.
-  Use when the user runs /ub-mode or asks for the reduced principles.
+description: Guide substantial software changes through architecture analysis, behavior-first testing, and incremental refactoring. Use when asked for ub-mode or for a verified redesign that changes a domain rule, component boundary, or persistent state.
 ---
 
 # ub-mode
 
-Every time you are asked to make a change follow:
-* First Make it Work.
-* Then Make it Right.
-* Follow Practice
+Adapted from Robert C. Martin's ub-mode. See [UPSTREAM.md](UPSTREAM.md) and [LICENSE](LICENSE).
 
-# First Make it Work
+## First make it work
 
-## Laziness Protocol
+- Trace a representative scenario through the actual entry point, domain logic, and storage or integration boundary. Identify the failing behavior or changed requirement and the contracts that callers rely on.
+- For architecture work, locate the owner of the business rule and the source of truth for mutable state. Validate external data at its boundary and use domain types where they prevent invalid states. Check retries, partial failures, and concurrent writers where they affect the outcome.
+- If the design changes a public contract, persisted data, or component ownership, compare plausible designs in terms of migration, compatibility, and reversibility. Follow the project's decision process before implementing a material architecture change. When that decision changes a spec, update the affected requirement and acceptance criteria within the authorized scope.
+- For a bug or feature, write a focused behavioral test and confirm it fails for the expected reason where practical. For refactoring, establish a passing baseline and add a characterization test where an important contract lacks coverage. Exercise the normal entry point and assert an observable outcome.
+- Deliver the smallest end-to-end slice that verifies the design. Keep the existing path usable through a staged migration when callers or stored data require it.
 
-* One decision lives in one place.
-* Ship the smallest edit that solves the problem.
+## Then make it right
 
-## Foundational Thinking
+- Reproduce failures and fix their cause. Split structural edits into small steps and rerun the relevant behavioral checks after each step.
+- Look for the same business decision in multiple places. Consolidate it when those callers share the rule and should evolve together.
+- Use project-supported tooling for the language and test runner. Crapper can flag complex or weakly covered functions, Dryer can flag structural similarity, and Mutator can check whether targeted tests detect injected changes. Use scores to guide inspection. Review equivalent mutants and avoid widening the change to improve a metric. If a tool is unavailable, use applicable project checks and report what remains unmeasured.
 
-* Get the data shape right before you write the logic.
-* Do first whatever helps every later phase.
-* If a concurrent writer would matter, do not share state.
+## Follow practice
 
-## TDD
+- Record the design decision, compatibility implications, and checks actually run. For separately verifiable commits, state why each change was made and how it was checked.
+- Follow project rules and user authorization for commits, pushes, and worktree cleanup.
 
-* Write the failing test before you change the code.
-* See it fail for the reason you expect.
-* Make the smallest change that makes it pass.
-* If an honest test is impractical, do not write a bad one.
+## Example
 
-## Redesign From First Principles
-
-* Do not bolt a new requirement onto the old design.
-* Ask what you would have built if it had been there from the start, think that through, and deliver it in pieces.
-
-## Attack the Premise
-
-* When two fixes that share one premise fail the same gate, write that premise in one sentence and count which actors hold the imbalance.
-* Remove the assignment.
-* Do not start another fix until you have done that.
-
-## Subtract Before You Add
-
-* Take complexity out before you add anything.
-
-## Outcome-Oriented Execution
-
-* Aim at the end state you can check.
-* A break in the middle is allowed when you planned it and can undo it.
-
-## Build the Lever
-
-* If the work is not obvious at a glance, build the tool that does it.
-* Do one unit by hand, then make the tool match that unit.
-
-## Architecture
-
-### Model the Domain
-
-* Put the domain in a structure that makes the illegal states impossible.
-* Maintain a glossary of domain terms.
-* If the code is already clear and local, leave it.
-
-### Boundary Discipline
-
-* Check the data where it enters.
-* Inside, trust it.
-* Keep the business logic in a pure function.
-
-### Type System Discipline
-
-* Make the illegal value impossible to write.
-* Parse outside data once, where it comes in.
-* Do not silence the compiler.
-
-### Make Operations Idempotent
-
-* Running it twice, or running it after a crash halfway through, ends in the same state.
-
-### Separate Before Serializing Shared State
-
-* If they do not need the same mutable thing, give each its own.
-* If they do, allow one writer, and enforce that in the structure.
-
-# Then Make it Right
-
-## Fix Root Causes
-
-* Reproduce it.
-* Fix the cause.
-* A guard that only hides the crash is not a fix.
-
-## Sequence work into verifiable units
-
-* Finish one small unit and check it.
-* Then start the next.
-
-## Test Behavior, Not Implementation
-
-* The test calls the code the way its user does and checks the result that user would see.
-* If the test would still pass when every function returned nothing, throw it out.
-
-## Crapper
-
-* Use the crapper tool
-* Reduce each function under  CRAP 10 by splitting it, by testing it, or both.
-* Consider whether case statements are worth reducing.
-
-## Dryer
-
-* Use the dryer tool to eliminate duplication that rank 0.8 or above.
-
-## Mutator
-
-* Use the mutator tool
-* Cover the uncovered.
-* Kill the survivors.
-* Delete dead code.
-
-## Refactoring
-
-* Pin what the code does.
-* Change the structure.
-* Prove the behavior did not change.
-
-# Practice
-
-## Keep a Log
-
-* Keep a log of every action you take and the reason you took it.
-* Report that log upon completion.
-
-## Guard the Context Window
-
-* Keep the main thread small.
-* Send the bulk elsewhere, and keep the summary.
-
-## Worktree Cleanup
-
-* Find what is safe to remove, confirm nothing still in use needs it, then reclaim the disk.
-* Uncommitted work waits for a decision.
-
-## Commit and Push
-
-* Commit often, in small ordered commits.
-* Each commit says why, what changed, and how you proved it.
-* Push to the main line at the end.
+A job can be recorded twice when a request is retried after a timeout. Trace the retry through the API and persistence layer. Establish the current response and reproduce the duplicate with a focused test. Compare deduplication at the caller with enforcement at the state owner, including how existing records would migrate. After the design decision, implement one request path and verify that both the initial request and its retry produce the documented response with a single stored job.

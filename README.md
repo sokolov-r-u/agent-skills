@@ -12,12 +12,20 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 | --- | --- |
 | [Agent loop](skills/agent-loop/SKILL.md) | Take an agreed change through implementation, bounded review, and PR publication. |
 | [Architecture](skills/architecture/SKILL.md) | Design or change a domain model, component boundary, public contract, or persistence model. |
+| [Debugging](skills/debugging/SKILL.md) | Reproduce an unexpected result and isolate its cause. |
+| [Discuss](skills/discuss/SKILL.md) | Clarify a change and turn it into a verifiable specification. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Turn an agreed specification or design into ordered, verifiable milestones. |
 | [TDD](skills/tdd/SKILL.md) | Add behavior or fix a bug through a test-first cycle. |
 | [Refactoring](skills/refactoring/SKILL.md) | Improve code structure while preserving existing behavior. |
 | [Git practices](skills/git-practices/SKILL.md) | Commit, publish a PR, or clean up a completed worktree. |
 
-## How skills are selected
+## Use these skills in your project
+
+Install the skills using your agent's setup instructions. In a task, name the workflow you want, for example, “Use `tdd` to reproduce and fix this bug,” or “Use `planning-and-task-breakdown` to plan this change.”
+
+Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). It includes a test policy you can copy and a checklist of project decisions the skills rely on.
+
+## How we evaluate skills
 
 Start with a real, repeatable task. Prefer a small workflow with a clear trigger, boundaries, and a way to verify the result. For a first check, compare runs with and without the skill using the same model, task, and inputs. Document what got better, what did not, and what was not tested.
 

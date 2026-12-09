@@ -1,13 +1,13 @@
 ---
 name: agent-loop
-description: Drive a multi-step implementation from an agreed task through planning, testing, independent review when useful, and pull request publication. Use when asked to take a substantial change through a PR or to run agent-loop. For an isolated planning, coding, or review request, use the workflow for that phase.
+description: Drive a multi-step implementation from task clarification and planning through testing, independent review when useful, and pull request publication. Use when asked to take a substantial change through a PR or to run agent-loop. For an isolated planning, coding, or review request, use the workflow for that phase.
 ---
 
 # Agent Loop
 
 ## Plan and implement
 
-1. Read the task and project instructions. Determine the acceptance criteria and applicable architecture or publication decisions. Use the available planning workflow, such as `planning-and-task-breakdown`, when implementation order or dependencies need working out. Follow the project and user instructions for plan approval before starting implementation.
+1. Read the task and project instructions. Resolve routine questions from the repository. If open questions could change the expected behavior, scope, or acceptance criteria, use [`discuss`](../discuss/SKILL.md) when available to settle them before planning the affected work. If it is unavailable, clarify those questions directly. Once the outcome is clear, determine the acceptance criteria and applicable architecture or publication decisions. Use the available planning workflow, such as `planning-and-task-breakdown`, when implementation order or dependencies need working out. Follow the project and user instructions for plan approval before starting implementation.
 2. Implement successive verifiable slices in one conversation by default. Use project-supported practices, such as TDD or behavior-preserving refactoring, where applicable. Delegate independent implementation slices only when authorized and when their boundaries and verification are clear enough to justify the coordination cost.
 3. Track the plan, progress, and decisions in the places and formats specified by the project. Without project conventions, keep them in the conversation. Record significant decisions made with the user and distinguish them from autonomous decisions of high importance (contracts, data, security, migration, or rollback) or medium importance (implementation structure or material verification choices). Skip routine choices. Treat undecided issues as open questions.
 

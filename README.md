@@ -13,7 +13,7 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 | [Agent loop](skills/agent-loop/SKILL.md) | Take an agreed change through implementation, bounded review, and PR publication. |
 | [Architecture](skills/architecture/SKILL.md) | Design or change a domain model, component boundary, public contract, or persistence model. |
 | [Debugging](skills/debugging/SKILL.md) | Reproduce an unexpected result and isolate its cause. |
-| [Discuss](skills/discuss/SKILL.md) | Clarify a change and turn it into a verifiable specification. |
+| [Grilling](skills/grilling/SKILL.md) | Start project tasks, settle open decisions in rounds, and record a verifiable outcome. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Turn an agreed specification or design into ordered, verifiable milestones. |
 | [TDD](skills/tdd/SKILL.md) | Add behavior or fix a bug through a test-first cycle. |
 | [Refactoring](skills/refactoring/SKILL.md) | Improve code structure while preserving existing behavior. |

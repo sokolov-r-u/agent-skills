@@ -7,7 +7,13 @@ description: Drive a multi-step implementation from task clarification and plann
 
 ## Plan and implement
 
-1. Read the task and project instructions. Resolve routine questions from the repository. If open questions could change the expected behavior, scope, or acceptance criteria, use [`discuss`](../discuss/SKILL.md) when available to settle them before planning the affected work. If it is unavailable, clarify those questions directly. Once the outcome is clear, determine the acceptance criteria and applicable architecture or publication decisions. Use the available planning workflow, such as `planning-and-task-breakdown`, when implementation order or dependencies need working out. Follow the project and user instructions for plan approval before starting implementation.
+Use read-only subagents for substantial research that can be scoped independently, such as tracing
+behavior across modules or investigating external documentation. Give each a focused question and ask
+for a concise synthesis, a recommendation when the question calls for one, and links or precise file
+references for the supporting evidence. Ask them to flag unresolved points. Use the synthesis as a
+working basis and consult the cited sources when you need to clarify a detail or verify a consequential claim.
+
+1. Read the task and project instructions. If the task has not passed through [`grilling`](../grilling/SKILL.md), run it as the entry point, including its quick path for clear tasks. If a prior grilling session settled the task, reuse its decisions and acceptance criteria. Resume grilling before planning or implementing affected work whenever the intended outcome, scope, acceptance criteria, or a decision requiring user input is unclear. Once the outcome is agreed, use the planning workflow, such as `planning-and-task-breakdown`, to fill in missing implementation steps or dependencies. Follow project and user instructions on plan approval before starting implementation.
 2. Implement successive verifiable slices in one conversation by default. Use project-supported practices, such as TDD or behavior-preserving refactoring, where applicable. Delegate independent implementation slices only when authorized and when their boundaries and verification are clear enough to justify the coordination cost.
 3. Track the plan, progress, and decisions in the places and formats specified by the project. Without project conventions, keep them in the conversation. Record significant decisions made with the user and distinguish them from autonomous decisions of high importance (contracts, data, security, migration, or rollback) or medium importance (implementation structure or material verification choices). Skip routine choices. Treat undecided issues as open questions.
 

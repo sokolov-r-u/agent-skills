@@ -2,6 +2,16 @@
 
 After installing the skills, ask the agent to compare the checklist below with the instructions that apply to your project, such as `AGENTS.md` or `CLAUDE.md`. Ask it to identify gaps and use the project's actual commands and conventions when filling them in. Record shared rules once where the agent can find them.
 
+## Required-skill access rule to copy
+
+Add this rule to your project's `AGENTS.md` (or `CLAUDE.md`) as part of installing the skills:
+
+```md
+If you cannot locate, access, or read the `SKILL.md` of any skill required for the current task, stop immediately. Tell the maintainer which skill is unavailable and why (or say the cause is unknown), then wait for instructions. Do not continue without the required skill or substitute another one without approval.
+```
+
+List which skills are required for common tasks so agents can detect missing skills before proceeding. An unavailable optional skill does not block unrelated work.
+
 ## Project work entry point
 
 In the project's agent instructions, direct agents to start project tasks with `grilling`.

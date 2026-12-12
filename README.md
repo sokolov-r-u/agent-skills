@@ -23,7 +23,7 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 
 Install the skills using your agent's setup instructions. In a task, name the workflow you want, for example, “Use `tdd` to reproduce and fix this bug,” or “Use `planning-and-task-breakdown` to plan this change.”
 
-Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). It includes a test policy you can copy and a checklist of project decisions the skills rely on.
+Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). Copy the required-skill access rule into your project instructions as part of setup. The guide also includes a test policy and a checklist of project decisions the skills rely on.
 
 ## How we evaluate skills
 

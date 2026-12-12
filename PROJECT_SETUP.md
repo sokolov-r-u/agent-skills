@@ -2,15 +2,19 @@
 
 After installing the skills, ask the agent to compare the checklist below with the instructions that apply to your project, such as `AGENTS.md` or `CLAUDE.md`. Ask it to identify gaps and use the project's actual commands and conventions when filling them in. Record shared rules once where the agent can find them.
 
-## Required-skill access rule to copy
+## Required-skill rules to copy
 
-Add this rule to your project's `AGENTS.md` (or `CLAUDE.md`) as part of installing the skills:
+During installation, add a small task-to-skill list to the project's `AGENTS.md` (or `CLAUDE.md`). For each required skill, write its exact ID, the task that triggers it, and its actual local `SKILL.md` path. Use repository-relative paths for checked-in skills. If you install a skill only on the host, record its installed path for that environment. Keep the list in the project; the upstream GitHub link is for provenance, not runtime discovery.
+
+Copy this block and replace the example with the skills you actually installed:
 
 ```md
-If you cannot locate, access, or read the `SKILL.md` of any skill required for the current task, stop immediately. Tell the maintainer which skill is unavailable and why (or say the cause is unknown), then wait for instructions. Do not continue without the required skill or substitute another one without approval.
-```
+## Required skills
 
-List which skills are required for common tasks so agents can detect missing skills before proceeding. An unavailable optional skill does not block unrelated work.
+- Before changing JVM behavior, read `tdd` at `.agents/skills/tdd/SKILL.md`.
+
+Before starting, use the rules in this file and the maintainer's explicit request to identify required skills. For each matching rule, open the exact local `SKILL.md` listed here. For a skill explicitly requested by the maintainer, look for it in the agent's installed skills. If a required skill cannot be opened, stop and report its ID, expected path or source, and the error if known. Wait for instructions; do not substitute another skill. If no rule matches and no skill was explicitly requested, continue. A missing upstream checkout, unavailable catalog, or optional skill does not by itself block work.
+```
 
 ## Project work entry point
 

@@ -19,7 +19,6 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 | [Domain modeling](skills/domain-modeling/SKILL.md) | Clarify domain terms and record glossary entries and significant decisions. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Turn an agreed specification or design into ordered, verifiable milestones. |
 | [TDD](skills/tdd/SKILL.md) | Add behavior or fix a bug through a test-first cycle. |
-| [Refactoring](skills/refactoring/SKILL.md) | Improve code structure while preserving existing behavior. |
 | [PR](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
 
 ## Use these skills in your project

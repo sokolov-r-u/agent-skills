@@ -16,7 +16,7 @@ task. Reuse decisions from a prior discussion when handing work to [implement](s
 - Diagnose a failing test against the intended contract. If it correctly describes that contract, fix the implementation and rerun it with the same inputs and expectations. Change a test's inputs or assertions only to correct a defect in the test or reflect an intentional contract change. Explain that change. Do not weaken, skip, or delete a valid check to make a fix pass.
 - Test observable behavior through a normal entry point. Choose the smallest test scope that can catch the regression. Cover distinct outcomes and meaningful boundary or failure cases. Skip duplicate checks and standalone tests of trivial getters and default or delegating `toString()` methods. Test any business logic or output format that callers depend on. Set expected results independently of the production algorithm.
 
-This policy applies to ordinary bug fixes too. Use `tdd` when you want the full red–green–refactor workflow.
+This policy applies to ordinary bug fixes too. Use `tdd` when you want the red–green test-first workflow.
 
 ## What to check in your project instructions
 
@@ -29,7 +29,6 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Where the glossary and architecture decisions live, and who resolves open decisions. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Where to record specs and plans, how acceptance is verified, and when to wait for approval before implementation. |
 | [TDD](skills/tdd/SKILL.md) | The regression and test-quality rules above, where tests live, and commands for focused and broader checks. |
-| [Refactoring](skills/refactoring/SKILL.md) | Which contracts and compatibility guarantees to preserve and which tests or commands establish the behavioral baseline. |
 | [PR](skills/pr/SKILL.md) | Base branch, publishing rules, draft or ready status, and worktree conventions. |
 
 Put repository-specific details in the project instructions so the same skills can be used across repositories.

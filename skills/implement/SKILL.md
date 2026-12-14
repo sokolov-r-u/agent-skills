@@ -10,6 +10,8 @@ If the user passes a ticket reference, fetch it (and its spec, if any) from the 
 
 Record the starting revision before making implementation changes. Call the Skill tool with [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
 
+For a structural change that must preserve behavior, run focused checks through the existing interfaces before editing and rerun the same checks afterward.
+
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
 Once implementation and checks are complete, inspect the diff and commit the files for this task to the current branch. Group independently verifiable changes into coherent commits that describe the change and its verification.

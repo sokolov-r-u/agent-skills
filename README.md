@@ -36,9 +36,9 @@ The agent can use these during a workflow. You can also request one directly for
 
 ## Use these skills in your project
 
-Install the skills using your agent’s setup instructions. Run `setup-matt-pocock-skills` in the project to configure its tracker and domain documentation. For a change that needs discussion, start with `grill-with-docs`, capture the result with `to-spec`, and use `to-tickets` if the work needs separate tickets. Run `implement` when the work is agreed and `pr` when you want to publish it.
+Follow the [project setup guide](PROJECT_SETUP.md) to install and configure the collection in your repository.
 
-Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). It includes a test policy you can copy and a checklist of project decisions the skills rely on.
+For a change that needs discussion, start with `grill-with-docs`, capture the result with `to-spec`, and use `to-tickets` if the work needs separate tickets. Run `implement` when the work is agreed and `pr` when you want to publish it.
 
 ## How we evaluate skills
 

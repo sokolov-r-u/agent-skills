@@ -1,33 +1,19 @@
-# Project setup for Agent Skills
+# Use Agent Skills in a project
 
-After installing the skills, ask the agent to compare the checklist below with the instructions that apply to your project, such as `AGENTS.md` or `CLAUDE.md`. Ask it to identify gaps and use the project's actual commands and conventions when filling them in. Record shared rules once where the agent can find them.
+Work from the repository that will use the skills. The collection is the installation source. The target repository owns its tracker, documentation, and working rules.
 
-## Design discussions
+1. Install the collection using your agent's skill installation instructions. Keep each skill directory intact, including its templates and references.
+2. In the target repository, run [`setup-matt-pocock-skills`](skills/setup-matt-pocock-skills/SKILL.md) and review its proposed settings. It records the target project's issue tracker and domain documentation layout.
+3. In the project's `AGENTS.md` or `CLAUDE.md`, record project-specific rules the agent needs. Include required skills, verification commands, approval requirements, and PR conventions where applicable.
 
-Use [grill-with-docs](skills/grill-with-docs/SKILL.md) to start a design discussion.
-It invokes [grilling](skills/grilling/SKILL.md) and
-[domain-modeling](skills/domain-modeling/SKILL.md), so install all three together.
-For existing installations, revise instructions that require grilling for every
-task. Reuse decisions from a prior discussion when handing work to [implement](skills/implement/SKILL.md).
+## Required skills
 
-## Test policy to copy
+For each skill the project requires, record its exact name, trigger, and installed `SKILL.md` path. Use repository-relative paths for checked-in skills. For example, if the project installs `tdd` under `.agents/skills`:
 
-- Complete each bug fix with a regression test that covers the reported behavior. Add a focused test or extend an existing one. Reuse an existing test if it already reproduces the defect. When practical, confirm that the same test fails for the expected reason on the buggy code and passes with the fix. If a reliable automated test is impractical, document why and record the alternative check you ran.
-- Diagnose a failing test against the intended contract. If it correctly describes that contract, fix the implementation and rerun it with the same inputs and expectations. Change a test's inputs or assertions only to correct a defect in the test or reflect an intentional contract change. Explain that change. Do not weaken, skip, or delete a valid check to make a fix pass.
-- Test observable behavior through a normal entry point. Choose the smallest test scope that can catch the regression. Cover distinct outcomes and meaningful boundary or failure cases. Skip duplicate checks and standalone tests of trivial getters and default or delegating `toString()` methods. Test any business logic or output format that callers depend on. Set expected results independently of the production algorithm.
+> Before changing JVM behavior, read `tdd` at `.agents/skills/tdd/SKILL.md`.
 
-This policy applies to ordinary bug fixes too. Use `tdd` when you want the red–green test-first workflow.
+When a project rule or explicit user request requires a skill, open that exact skill before starting the affected work. If it is unavailable, report the skill name, expected path or source, and any known error. Pause the affected work and ask for instructions. If no required skill applies, continue normally.
 
-## What to check in your project instructions
+## Optional test policy
 
-| Skill | Decisions and conventions to record where applicable |
-| --- | --- |
-| [Implement](skills/implement/SKILL.md) | Where specs and tickets live, what approval implementation requires, which project checks to run, and commit conventions. |
-| [Code review](skills/code-review/SKILL.md) | Where coding standards live and what findings must be addressed before publication. |
-| [Codebase design](skills/codebase-design/SKILL.md) | Where module contracts are documented and who approves interface changes. |
-| [Debug](skills/debug/SKILL.md) | How to reproduce failures and find logs or test reports, and which checks confirm fixes. |
-| [Grill with docs](skills/grill-with-docs/SKILL.md) | Where the glossary and architecture decisions live, and who resolves open decisions. |
-| [TDD](skills/tdd/SKILL.md) | The regression and test-quality rules above, where tests live, and commands for focused and broader checks. |
-| [PR](skills/pr/SKILL.md) | Base branch, publishing rules, draft or ready status, and worktree conventions. |
-
-Put repository-specific details in the project instructions so the same skills can be used across repositories.
+For a bug fix, capture the reported behavior in a focused regression test through a normal entry point. Confirm it fails for the expected reason before the fix when practical, then rerun the same check afterward. If automation is impractical, record the alternative check. Derive expectations from the contract and preserve valid checks when fixing the implementation.

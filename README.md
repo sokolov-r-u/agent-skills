@@ -17,6 +17,7 @@ Use these commands to choose the next stage of work. An explicit request to publ
 | [`setup-matt-pocock-skills`](skills/setup-matt-pocock-skills/SKILL.md) | Configure the project's issue tracker, labels, and domain documentation. |
 | [`grill-with-docs`](skills/grill-with-docs/SKILL.md) | Discuss a design and settle open decisions. |
 | [`to-spec`](skills/to-spec/SKILL.md) | Turn agreed decisions into a specification and publish it to the configured tracker. |
+| [`triage`](skills/triage/SKILL.md) | Review incoming issues, identify what needs attention, or prepare an issue for implementation. |
 | [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
 | [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review the local commits. |
 | [`pr`](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |

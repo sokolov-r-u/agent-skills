@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Implement the work described by the user in the spec or tickets.
 
-If the user passes a ticket reference, fetch it (and its spec, if any) from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
+If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
 Record the starting revision before making implementation changes. Call the Skill tool with [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
 

@@ -12,4 +12,4 @@ Source files:
 - [`skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md)
 - [`skills/engineering/setup-matt-pocock-skills/triage-labels.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/setup-matt-pocock-skills/triage-labels.md)
 
-The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The source files are unchanged. The local directory follows this repository's layout.
+The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The local setup and label template configure category and state roles for triage, or only the publication role when triage is absent. The local directory follows this repository's layout.

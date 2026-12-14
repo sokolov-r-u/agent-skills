@@ -1,5 +1,10 @@
 # Upstream
 
-Adapted from Matt Pocock's [grilling](https://github.com/mattpocock/skills/blob/de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e/skills/productivity/grilling/SKILL.md) at revision `de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e`. The [MIT license](https://github.com/mattpocock/skills/blob/de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e/LICENSE) applies to the upstream material. See the local [license and copyright notice](LICENSE).
+`grilling` by Matt Pocock, imported from [mattpocock/skills at `8497ce434abe59d36dc159ef47d46b4f84912c4f`](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/productivity/grilling).
 
-The local skill uses original wording and an original example. It retains decision rounds, recommendations, and evidence gathering. It adds a path for tasks that are already clear, project context, architecture review, acceptance checks, and handoff to agent-loop.
+Source files:
+
+- [`skills/productivity/grilling/SKILL.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/productivity/grilling/SKILL.md)
+- [`skills/productivity/grilling/agents/openai.yaml`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/productivity/grilling/agents/openai.yaml)
+
+The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The source files are unchanged. The local directory follows this repository's layout.

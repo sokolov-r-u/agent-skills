@@ -1,26 +1,30 @@
 ---
 name: grilling
-description: Start project work by checking whether the task is ready and resolving open decisions in rounds. Use at the start of a project task, when asked to stress-test an idea or plan, or when agent-loop finds a decision that needs user input.
+description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
-# Grilling
+Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-## Establish what is known
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-- Read the task and project instructions. Check the relevant code, tests, and existing specification to establish current behavior, the requested change, and the guarantees that still apply. For a defect, identify the reproduction and expected behavior.
-- Resolve facts using the repository or other available sources. Use read-only subagents for substantial, self-contained research. Ask for a short synthesis, unresolved points, and links or precise file references. Use the synthesis as a working basis and consult sources for clarifications or consequential claims.
-- If the task already specifies the intended outcome and how to verify it, and no material decision is open, skip the interview. Use what the user has already agreed and proceed within the requested scope.
+Format a round like so:
 
-## Resolve decisions in rounds
+```
+❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-1. Identify decisions that could change the outcome, scope, guarantees, or acceptance criteria. Track which decisions depend on earlier answers.
-2. Before recommending a design choice that affects a public contract, component boundaries, data, or rollout, use [`architecture`](../architecture/SKILL.md) to work through the options.
-3. In each round, ask only the questions whose prerequisites are settled. Number them and give a recommendation and brief reason for each. Phrase a clear recommendation as a choice the user can accept or revise. Where another viable option would materially change the outcome, explain the trade-off.
-4. Wait for the user's answers. Keep unanswered decisions open and use confirmed answers to determine the next round. Ask for clarification when an answer could be read in materially different ways.
+➡️ <your recommended answer>
 
-## Record the outcome and continue
+---
 
-- Record the agreed behavior and its scope in the project's usual issue, task file, or conversation. Define observable acceptance criteria and name the automated test or manual check for each. Include a regression check for a defect.
-- If the user asked to work through an idea or define a spec, deliver that outcome. For an authorized implementation that needs a fuller workflow, hand the agreed outcome and prior decisions to [`agent-loop`](../agent-loop/SKILL.md). A clear, small task can continue with the relevant workflow directly. Follow project and user instructions for implementation approval.
+❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-Example: Ask whether an offline draft should appear on the user's other devices, with a recommendation and reason. If the user chooses synchronization, settle conflict behavior in a later round. If they choose to keep drafts local, record that decision and verify that a draft survives restarting on the same device without appearing on another.
+➡️ <your recommended answer>
+```
+
+Word each question so "yes" accepts your recommended answer.
+
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
+
+The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.

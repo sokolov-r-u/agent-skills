@@ -22,7 +22,7 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 
 | Skill | Decisions and conventions to record where applicable |
 | --- | --- |
-| [Implement](skills/implement/SKILL.md) | Where specs and tickets live, what approval implementation requires, and which project checks to run. |
+| [Implement](skills/implement/SKILL.md) | Where specs and tickets live, what approval implementation requires, which project checks to run, and commit conventions. |
 | [Code review](skills/code-review/SKILL.md) | Where coding standards live and what findings must be addressed before publication. |
 | [Architecture](skills/architecture/SKILL.md) | Where design decisions and contracts live, who approves affected design decisions, and which compatibility or migration requirements apply. |
 | [Debugging](skills/debugging/SKILL.md) | How to reproduce failures and find logs or test reports, and which checks confirm fixes. |
@@ -30,6 +30,6 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Where to record specs and plans, how acceptance is verified, and when to wait for approval before implementation. |
 | [TDD](skills/tdd/SKILL.md) | The regression and test-quality rules above, where tests live, and commands for focused and broader checks. |
 | [Refactoring](skills/refactoring/SKILL.md) | Which contracts and compatibility guarantees to preserve and which tests or commands establish the behavioral baseline. |
-| [Git practices](skills/git-practices/SKILL.md) | Base branch, branch naming, commit conventions, push and PR rules, draft or ready status, and merge and worktree conventions. |
+| [PR](skills/pr/SKILL.md) | Base branch, publishing rules, draft or ready status, and worktree conventions. |
 
 Put repository-specific details in the project instructions so the same skills can be used across repositories.

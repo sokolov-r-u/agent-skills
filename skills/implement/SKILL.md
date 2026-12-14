@@ -12,10 +12,10 @@ Record the starting revision before making implementation changes. Call the Skil
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once implementation and checks are complete, commit the work to the current branch.
+Once implementation and checks are complete, inspect the diff and commit the files for this task to the current branch. Group independently verifiable changes into coherent commits that describe the change and its verification.
 
 Then call [code-review](../code-review/SKILL.md) for a full review. Pass the fixed point that covers the agreed work and the spec or tickets used for implementation.
 
 Address confirmed findings that require changes, rerun affected checks, and commit the fixes on top. If review fixes were made, call code-review once more in follow-up mode. Pass the same fixed point, spec, and project standards, along with the findings and updated revision. Report any required findings that remain open.
 
-Finish with the local commits and verification results. For an explicitly requested PR, hand off to [git-practices](../git-practices/SKILL.md).
+Finish with the local commits and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md).

@@ -1,12 +1,12 @@
 # Upstream
 
-Adapted from [ub-mode](https://github.com/unclebob/ub-mode) by Robert C. Martin. The upstream README credits portions of Lauren Tan's poteto-mode and pstack rules as inspiration.
+`tdd` by Matt Pocock, imported from [mattpocock/skills at `8497ce434abe59d36dc159ef47d46b4f84912c4f`](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/tdd).
 
-Reviewed revision [3da62bf3fcfd2034de41f30d920d2739e566171f](https://github.com/unclebob/ub-mode/tree/3da62bf3fcfd2034de41f30d920d2739e566171f).
+Source files:
 
-| Upstream path | Local file |
-| --- | --- |
-| [SKILL.md](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/SKILL.md) | [SKILL.md](SKILL.md) |
-| [LICENSE](https://github.com/unclebob/ub-mode/blob/3da62bf3fcfd2034de41f30d920d2739e566171f/LICENSE) | [LICENSE](LICENSE) |
+- [`skills/engineering/tdd/SKILL.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/tdd/SKILL.md)
+- [`skills/engineering/tdd/tests.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/tdd/tests.md)
+- [`skills/engineering/tdd/mocking.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/tdd/mocking.md)
+- [`skills/engineering/tdd/agents/openai.yaml`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/tdd/agents/openai.yaml)
 
-Adapts test-first development, the smallest passing change, root-cause repair, and tests through the public entry point. Makes the handoff to refactoring explicit.
+The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The source files are unchanged. The local directory follows this repository's layout.

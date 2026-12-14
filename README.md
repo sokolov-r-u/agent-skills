@@ -17,13 +17,12 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Discuss a design using grilling and domain modeling. |
 | [Grilling](skills/grilling/SKILL.md) | Resolve dependent decisions in rounds. |
 | [Domain modeling](skills/domain-modeling/SKILL.md) | Clarify domain terms and record glossary entries and significant decisions. |
-| [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Turn an agreed specification or design into ordered, verifiable milestones. |
 | [TDD](skills/tdd/SKILL.md) | Add behavior or fix a bug through a test-first cycle. |
 | [PR](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
 
 ## Use these skills in your project
 
-Install the skills using your agent's setup instructions. In a task, name the workflow you want, for example, “Use `tdd` to reproduce and fix this bug,” or “Use `planning-and-task-breakdown` to plan this change.”
+Install the skills using your agent's setup instructions. In a task, name the workflow you want, for example, “Use `tdd` to reproduce and fix this bug,” or “Use `to-tickets` to break this spec into verifiable issues.”
 
 Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). It includes a test policy you can copy and a checklist of project decisions the skills rely on.
 

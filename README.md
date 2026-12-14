@@ -8,21 +8,35 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 
 ## Skills
 
+### Workflow commands you invoke
+
+Use these commands to choose the next stage of work. An explicit request to publish a pull request can also start `pr`.
+
 | Skill | When to use it |
 | --- | --- |
-| [Implement](skills/implement/SKILL.md) | Build work from a spec or tickets and review the result. |
-| [Code review](skills/code-review/SKILL.md) | Check spec and standards or verify review fixes. |
-| [Codebase design](skills/codebase-design/SKILL.md) | Design module interfaces and choose where to test their behavior. |
-| [Debug](skills/debug/SKILL.md) | Reproduce an unexpected result and isolate its cause. |
-| [Grill with docs](skills/grill-with-docs/SKILL.md) | Discuss a design using grilling and domain modeling. |
-| [Grilling](skills/grilling/SKILL.md) | Resolve dependent decisions in rounds. |
-| [Domain modeling](skills/domain-modeling/SKILL.md) | Clarify domain terms and record glossary entries and significant decisions. |
-| [TDD](skills/tdd/SKILL.md) | Add behavior or fix a bug through a test-first cycle. |
-| [PR](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
+| [`setup-matt-pocock-skills`](skills/setup-matt-pocock-skills/SKILL.md) | Configure the project's issue tracker, labels, and domain documentation. |
+| [`grill-with-docs`](skills/grill-with-docs/SKILL.md) | Discuss a design and settle open decisions. |
+| [`to-spec`](skills/to-spec/SKILL.md) | Turn agreed decisions into a specification and publish it to the configured tracker. |
+| [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
+| [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review the local commits. |
+| [`pr`](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
+
+### Skills the agent uses as needed
+
+The agent can use these during a workflow. You can also request one directly for a specific task.
+
+| Skill | When the agent uses it |
+| --- | --- |
+| [`grilling`](skills/grilling/SKILL.md) | Resolve dependent decisions in rounds during a design discussion. |
+| [`domain-modeling`](skills/domain-modeling/SKILL.md) | Clarify domain terms and record glossary entries and significant decisions. |
+| [`codebase-design`](skills/codebase-design/SKILL.md) | Design module interfaces and choose where to test their behavior. |
+| [`tdd`](skills/tdd/SKILL.md) | Drive implementation with a test that fails for the expected reason and passes after the change. |
+| [`code-review`](skills/code-review/SKILL.md) | Check changes against the specification and project standards, or verify review fixes. |
+| [`debug`](skills/debug/SKILL.md) | Reproduce and isolate a hard bug or performance regression. |
 
 ## Use these skills in your project
 
-Install the skills using your agent's setup instructions. In a task, name the workflow you want, for example, “Use `tdd` to reproduce and fix this bug,” or “Use `to-tickets` to break this spec into verifiable issues.”
+Install the skills using your agent’s setup instructions. Run `setup-matt-pocock-skills` in the project to configure its tracker and domain documentation. For a change that needs discussion, start with `grill-with-docs`, capture the result with `to-spec`, and use `to-tickets` if the work needs separate tickets. Run `implement` when the work is agreed and `pr` when you want to publish it.
 
 Then ask the agent to check your project's `AGENTS.md` or `CLAUDE.md` against the [project setup guide](PROJECT_SETUP.md). It includes a test policy you can copy and a checklist of project decisions the skills rely on.
 

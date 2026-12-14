@@ -21,6 +21,8 @@ Invoking this skill with no arguments requests publication of the current branch
 
 ## PR description
 
+Use English for the PR title and body by default, regardless of the chat language. Follow any explicit PR language requirement from the user or project.
+
 Use this template for writing the PR body. Include only evidence that was actually collected and identify any verification gap:
 
 ```markdown

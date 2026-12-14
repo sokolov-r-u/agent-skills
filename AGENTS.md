@@ -20,6 +20,8 @@ Keep the source import and local adaptations in separate commits when copying li
 
 ## Agent skills
 
+Write GitHub issue and pull request titles and bodies in English by default, regardless of the chat language. Follow an explicit request to use another language for the issue or pull request.
+
 ### Issue tracker
 
 Work is tracked in GitHub Issues in `sokolov-r-u/agent-skills`. See [issue tracker](docs/agents/issue-tracker.md).

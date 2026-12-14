@@ -12,6 +12,10 @@ Both axes run as **parallel sub-agents** so they don't pollute each other's cont
 
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+## Follow-up review
+
+When asked to verify earlier findings, use the supplied fixed point, latest revision, spec, standards, and list of findings. Give the relevant reviewer this context and access to the updated diff. Check each finding against the current code and look for regressions in the areas changed by the fixes. Report which findings are resolved, which remain open, and any new material issues introduced by the fixes. A follow-up checks the fixes and their effects. For a full review, use the process below.
+
 ## Process
 
 ### 1. Pin the fixed point
@@ -24,7 +28,7 @@ Before going further, confirm the fixed point resolves (`git rev-parse <fixed-po
 
 ### 2. Identify the spec source
 
-Look for the originating spec, in this order:
+Use the spec or tickets provided by the caller when available. Otherwise, look for the originating spec in this order:
 
 1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched via the workflow in the tracker doc.
 2. A path the user passed as an argument.

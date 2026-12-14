@@ -10,7 +10,8 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 
 | Skill | When to use it |
 | --- | --- |
-| [Agent loop](skills/agent-loop/SKILL.md) | Take an agreed change through implementation, bounded review, and PR publication. |
+| [Implement](skills/implement/SKILL.md) | Build work from a spec or tickets and review the result. |
+| [Code review](skills/code-review/SKILL.md) | Check spec and standards or verify review fixes. |
 | [Architecture](skills/architecture/SKILL.md) | Design or change a domain model, component boundary, public contract, or persistence model. |
 | [Debugging](skills/debugging/SKILL.md) | Reproduce an unexpected result and isolate its cause. |
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Discuss a design using grilling and domain modeling. |

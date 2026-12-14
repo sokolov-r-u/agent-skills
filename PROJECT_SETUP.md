@@ -8,7 +8,7 @@ Use [grill-with-docs](skills/grill-with-docs/SKILL.md) to start a design discuss
 It invokes [grilling](skills/grilling/SKILL.md) and
 [domain-modeling](skills/domain-modeling/SKILL.md), so install all three together.
 For existing installations, revise instructions that require grilling for every
-task. Reuse decisions from a prior discussion when handing work to agent-loop.
+task. Reuse decisions from a prior discussion when handing work to [implement](skills/implement/SKILL.md).
 
 ## Test policy to copy
 
@@ -22,7 +22,8 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 
 | Skill | Decisions and conventions to record where applicable |
 | --- | --- |
-| [Agent loop](skills/agent-loop/SKILL.md) | When implementation needs plan approval, where plans and decisions live, required checks and review, and when PR publication is authorized. |
+| [Implement](skills/implement/SKILL.md) | Where specs and tickets live, what approval implementation requires, and which project checks to run. |
+| [Code review](skills/code-review/SKILL.md) | Where coding standards live and what findings must be addressed before publication. |
 | [Architecture](skills/architecture/SKILL.md) | Where design decisions and contracts live, who approves affected design decisions, and which compatibility or migration requirements apply. |
 | [Debugging](skills/debugging/SKILL.md) | How to reproduce failures and find logs or test reports, and which checks confirm fixes. |
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Where the glossary and architecture decisions live, and who resolves open decisions. |

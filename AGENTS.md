@@ -17,3 +17,17 @@ Before copying, adapting, bundling, or publishing any content from an external r
 ## Review and verification
 
 Keep the source import and local adaptations in separate commits when copying licensed material so the changes can be reviewed and updated independently. Verify the skill's name and frontmatter, relative links, and at least one realistic example. Record what you actually checked and what remains unverified. Keep architectural choices and publication decisions with the maintainer.
+
+## Agent skills
+
+### Issue tracker
+
+Work is tracked in GitHub Issues in `sokolov-r-u/agent-skills`. See [issue tracker](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Use the default category and state labels. See [triage labels](docs/agents/triage-labels.md).
+
+### Domain docs
+
+This repository uses a single-context layout. See [domain docs](docs/agents/domain.md).

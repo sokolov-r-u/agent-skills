@@ -12,7 +12,7 @@ Each skill lives in `skills/<skill-name>/` with a `SKILL.md` entry point. Refere
 | --- | --- |
 | [Implement](skills/implement/SKILL.md) | Build work from a spec or tickets and review the result. |
 | [Code review](skills/code-review/SKILL.md) | Check spec and standards or verify review fixes. |
-| [Architecture](skills/architecture/SKILL.md) | Design or change a domain model, component boundary, public contract, or persistence model. |
+| [Codebase design](skills/codebase-design/SKILL.md) | Design module interfaces and choose where to test their behavior. |
 | [Debugging](skills/debugging/SKILL.md) | Reproduce an unexpected result and isolate its cause. |
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Discuss a design using grilling and domain modeling. |
 | [Grilling](skills/grilling/SKILL.md) | Resolve dependent decisions in rounds. |

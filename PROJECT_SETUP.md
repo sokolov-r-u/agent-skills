@@ -24,7 +24,7 @@ This policy applies to ordinary bug fixes too. Use `tdd` when you want the full 
 | --- | --- |
 | [Implement](skills/implement/SKILL.md) | Where specs and tickets live, what approval implementation requires, which project checks to run, and commit conventions. |
 | [Code review](skills/code-review/SKILL.md) | Where coding standards live and what findings must be addressed before publication. |
-| [Architecture](skills/architecture/SKILL.md) | Where design decisions and contracts live, who approves affected design decisions, and which compatibility or migration requirements apply. |
+| [Codebase design](skills/codebase-design/SKILL.md) | Where module contracts are documented and who approves interface changes. |
 | [Debugging](skills/debugging/SKILL.md) | How to reproduce failures and find logs or test reports, and which checks confirm fixes. |
 | [Grill with docs](skills/grill-with-docs/SKILL.md) | Where the glossary and architecture decisions live, and who resolves open decisions. |
 | [Planning and task breakdown](skills/planning-and-task-breakdown/SKILL.md) | Where to record specs and plans, how acceptance is verified, and when to wait for approval before implementation. |

@@ -1,0 +1,13 @@
+# Upstream
+
+`pr` by Matt Pocock, imported from [mattpocock/skills at `8497ce434abe59d36dc159ef47d46b4f84912c4f`](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/pr).
+
+Source files:
+
+- [`skills/engineering/pr/SKILL.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/pr/SKILL.md)
+- [`skills/engineering/pr/CREDITS.md`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/pr/CREDITS.md)
+- [`skills/engineering/pr/agents/openai.yaml`](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/pr/agents/openai.yaml)
+
+The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The source files are unchanged.
+
+The Summary examples credit Dex Horthy's `show-me` in [CREDITS.md](CREDITS.md). The [matching source](https://github.com/humanlayer/skills/blob/bba9d13ab34f0a87f1cc33df4dd196372393ddfc/plugins/show-me/skills/show-me/SKILL.md) and its [MIT license](https://github.com/humanlayer/skills/blob/bba9d13ab34f0a87f1cc33df4dd196372393ddfc/LICENSE) were reviewed. See [LICENSE-HUMANLAYER](LICENSE-HUMANLAYER).

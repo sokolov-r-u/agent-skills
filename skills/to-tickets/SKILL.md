@@ -12,8 +12,6 @@ Read the issue tracker configuration and resolve the `ready-for-agent` role usin
 
 ## Process
 
-For tickets published as GitHub issues, write the issue titles and bodies in English by default, regardless of the chat language. Follow any explicit issue language requirement from the user or project.
-
 ### 1. Gather context
 
 Work from whatever is already in the conversation context. If the user passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body and comments.

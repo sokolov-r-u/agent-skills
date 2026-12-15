@@ -14,14 +14,12 @@ metadata:
 Invoking this skill with no arguments requests publication of the current branch. If the user asks for only the description, prepare the draft using the template below and leave the remote unchanged.
 
 1. Inspect the repository, current branch, working tree, and target base. Follow the project's publishing conventions. Identify the commits to publish and look for an open PR with the same head repository and branch. Reuse its base unless the user requested a different one. Resolve any ambiguity about the destination before publishing. Report local changes outside the commits and leave them out of the publication.
-2. Push the intended commits to the target remote without force. Create a PR if none is open for the branch. Otherwise, update the existing PR through the push. Update the description if the scope, evidence, or merge risk changed. When the branch is already published and the description is current, return the existing PR. Follow the requested draft or ready status and project rules. For a new PR, default to draft when no status is specified. Keep a PR with unresolved required findings or incomplete mandatory checks in draft and report what remains.
-3. On creation, add `Review: @github-login` when the authenticated GitHub login is verified on the publishing host. Preserve existing mentions on updates. If publication of unresolved review findings is requested, post them as open discussions on the current diff. Reuse existing discussions and resolve a finding only after verifying its fix.
+2. Push the intended commits to the target remote without force. Create a PR if none is open for the branch. Otherwise, update the existing PR through the push. Update the description if the scope, evidence, or merge risk changed. When the branch is already published and the description is current, return the existing PR. Follow the requested draft or ready status and project rules. Keep a PR with unresolved required findings or incomplete mandatory checks in draft and report what remains.
+3. If publication of unresolved review findings is requested, post them as open discussions on the current diff. Reuse existing discussions and resolve a finding only after verifying its fix.
 4. Verify the remote branch tip and the PR's head and base. Report the PR URL, status, checks performed, and any outstanding verification or findings.
 5. After verification, remove a temporary worktree created for this task only when it is clean, has no needed local files, and is no longer needed for active work. Use normal worktree removal and retain both the local branch and the remote PR branch.
 
 ## PR description
-
-Use English for the PR title and body by default, regardless of the chat language. Follow any explicit PR language requirement from the user or project.
 
 Use this template for writing the PR body. Include only evidence that was actually collected and identify any verification gap:
 

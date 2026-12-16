@@ -21,6 +21,7 @@ Use these commands to choose the next stage of work. An explicit request to publ
 | [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
 | [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review the local commits. |
 | [`pr`](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
+| [`review-guide`](skills/review-guide/SKILL.md) | Get a prioritized reading guide for personally reviewing a pull request or local changes. |
 
 ### Skills the agent uses as needed
 

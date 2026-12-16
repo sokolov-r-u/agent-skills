@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review Guide"
+  short_description: "Plan your review of a PR or local changes"
+policy:
+  allow_implicit_invocation: false

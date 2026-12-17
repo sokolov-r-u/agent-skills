@@ -14,10 +14,10 @@ For a structural change that must preserve behavior, run focused checks through 
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once implementation and checks are complete, inspect the diff and commit the files for this task to the current branch. Group independently verifiable changes into coherent commits that describe the change and its verification.
+Once implementation and checks are complete, inspect the task diff in the working tree.
 
 Then call [code-review](../code-review/SKILL.md) for a full review. Pass the fixed point that covers the agreed work and the spec or tickets used for implementation.
 
-Address confirmed findings that require changes, rerun affected checks, and commit the fixes on top. If review fixes were made, call code-review once more in follow-up mode. Pass the same fixed point, spec, and project standards, along with the findings and updated revision. Report any required findings that remain open.
+Address confirmed findings that require changes and rerun affected checks. If review fixes were made, call code-review once more in follow-up mode. Pass the same fixed point, spec, and project standards, along with the findings and updated working-tree diff. Report any required findings that remain open.
 
-Finish with the local commits and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md).
+By default, leave the reviewed changes in the working tree and report the task scope and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md) with the task scope and verification results.

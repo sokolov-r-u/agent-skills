@@ -19,7 +19,7 @@ Use these commands to choose the next stage of work. An explicit request to publ
 | [`to-spec`](skills/to-spec/SKILL.md) | Turn agreed decisions into a specification and publish it to the configured tracker. |
 | [`triage`](skills/triage/SKILL.md) | Review incoming issues, identify what needs attention, or prepare an issue for implementation. |
 | [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
-| [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review the local commits. |
+| [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review changes in the working tree. |
 | [`pr`](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
 | [`review-guide`](skills/review-guide/SKILL.md) | Get a prioritized reading guide for personally reviewing a pull request or local changes. |
 

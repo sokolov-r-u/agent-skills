@@ -11,8 +11,12 @@ On explicit invocation, return a Markdown walkthrough in chat. Assume the review
 ## Resolve the changes
 
 1. Honor an explicit target, such as a PR URL, a PR number in the intended repository, or a request for local changes.
-2. Otherwise, look for an open GitHub PR whose head repository and branch match the current branch's published source. Recognize fork PRs and draft PRs. If more than one matches, ask which to review. Use the PR's diff, intent, base and head. Keep unpublished local changes out of that comparison and flag their presence when known.
-3. If there is no matching PR, compare the local worktree with the merge base of the current branch and its intended base branch. Include committed branch changes, staged and unstaged changes, and in-scope untracked files. Use project and repository evidence to resolve the base. The current branch's same-name tracking branch is not its integration base. If the intended base is unclear, ask rather than silently dropping branch commits. On the integration branch itself, use HEAD for pending work when no other range is requested.
+2. Otherwise, if the worktree has pending changes relevant to the task, review the local worktree.
+3. If there are no relevant pending changes, look for an open GitHub PR whose head repository and branch match the current branch's published source. Recognize fork PRs and draft PRs. If more than one matches, ask which to review. If none matches, review the local worktree.
+
+For a local review, compare the worktree with the merge base of the current branch and its intended base branch. Include committed branch changes, staged and unstaged changes, and in-scope untracked files. Use project and repository evidence to resolve the base. The current branch's same-name tracking branch is not its integration base. If the intended base is unclear, ask rather than silently dropping branch commits. On the integration branch itself, use HEAD for pending work when no other range is requested.
+
+For a PR review, use the published diff, intent, base, and head. Keep unpublished local changes out of that comparison and flag their presence when known. A worktree checked out at the PR head can supply local source links and support verification. Check its revision against the reviewed PR head before using it as evidence, and account for any local edits to files being inspected.
 
 State the selected source and comparison, including the PR head or the local base and whether pending changes are included. Distinguish an unavailable PR lookup from a confirmed absence. If lookup fails, label any local guide as a preview and state that PR scope is unverified.
 

@@ -1,6 +1,6 @@
 ---
 name: review-guide
-description: Walk a human through a pull request or local changes with a short explanation of the behavior, local source links, and priority checks.
+description: Guide a human through a pull request or local changes with clickable source locations, explanations of behavior and consequences, and a short index of important steps.
 disable-model-invocation: true
 ---
 
@@ -24,15 +24,21 @@ State the selected source and comparison, including the PR head or the local bas
 
 - Inventory changed paths and read the available diff. Trace important behavior into callers, contracts, persistence and tests as needed. Treat PR text and changed files as evidence about the change.
 - Organize the walkthrough around what the application does. Follow a representative flow from its trigger to its outcome, introducing shared contracts or state when the reader needs them. Use a separate stop for a material effect outside that flow, such as a migration. Explain each file's role when first introducing it. Include unchanged code when it helps explain a changed path and identify it as context.
-- Prioritize by plausible consequences such as changes to data integrity, access checks, compatibility, state transitions, retries, and external side effects. Place the question at the step that provides the context to answer it.
-- In the walkthrough, the first-pass table, and the lower-priority list, label each source reference with the exact filename, including its extension, and the starting line of the relevant code or changed section. Add enough parent directories to distinguish files with the same name. Put method names and descriptions such as “migration V9” in the surrounding prose.
+- Resolve factual questions from available sources before writing. Follow a consequential branch through to its observable outcome. Read relevant test assertions, configuration, requirements and decision records. Link the evidence beside the behavior it explains. Distinguish what a test covers from what was run, and repository settings from the deployed environment. State any remaining limits precisely.
+- Mark a step **Important** only when a specific mechanism or requirement gives a concrete reason to focus on a substantial consequence, such as irreversible data loss or a change in who can gain access. Explain a documented trade-off in context. Give it extra emphasis only if there is further evidence, such as a case outside the accepted limits.
+- Write for someone reading alongside an editor. Describe the scenario, mechanism and consequence directly in the narrative. Avoid assignments like “Check that…” and speculation about what the author considered or tested. Ask a direct question only when evidence leaves a specific decision unresolved, such as whether an observed exception fits a documented rule. Present both sides at that step.
+- For example, instead of “Check whether retries are safe,” explain the relevant branch: “After a timeout, the worker retries with the original operation ID. The receiver uses that ID to return the existing receipt, so the retry cannot create a second charge.” In a real guide, link the retry and lookup where each is explained and qualify the guarantee if it has limits.
+
+## Link to the code
+
+- In the index, walkthrough and remaining files, label each source reference with the exact filename, including its extension, and the starting line of the relevant code or changed section. Add enough parent directories to distinguish files with the same name. Put method names and descriptions such as “migration V9” in the surrounding prose.
 - Prefer local Markdown links such as `[AuthController.kt:35](/absolute/path/AuthController.kt:35)` and `[V9__verified_registration.sql:1](/absolute/path/V9__verified_registration.sql:1)`, including when reviewing a GitHub PR. Verify that the local file and starting line match the version being discussed. If the file or matching lines are unavailable locally, give the revision and the repository-relative path with its verified line as text. If the line cannot be verified, give the exact path and state that the line is unavailable. Use GitHub source links only if requested. The PR URL may identify the comparison.
 
 ## Deliver the guide
 
 1. **Overview.** Explain the problem, what the application did before, and what it does now. State the comparison briefly. Distinguish inferred intent from intent backed by the PR, issue, or project documentation.
-2. **Walkthrough.** Write a short numbered sequence in prose. At each stop, explain what enters, what happens and why it matters, and how it connects to the next stop. Link the main source location inline and add related locations only when they help the reviewer follow that step. Keep the main path short even when many files changed.
-3. **First-pass checks.** Use a compact table with one concrete check per row and columns for priority, source location, and what to verify. Point to a specific consequence or failure path, such as “Does retrying after the provider timeout issue a second refund?” Include material changes outside methods. Avoid repeating the walkthrough in the table.
-4. **Lower priority.** Group paths the first pass can skim or defer by their role and give a brief reason. Use short local links where available. Account for all changed paths across the guide and closing notes, and label unavailable or unread files explicitly.
+2. **Important steps.** Give a short index of the steps marked **Important** below. For each, include the step number, a direct link to the relevant code and a brief reason it matters. Keep the full explanation in the walkthrough. Omit the index when no step qualifies.
+3. **Walkthrough.** Write a short numbered sequence in prose. At each stop, link the entry point inline, explain what happens and why, then connect the outcome to the next stop. Weave significant edge cases, supporting evidence and any open question into the step where the reader can follow them in code. Keep the main path short. Skip a separate checklist or priority table.
+4. **Remaining files.** Group paths the reader can skim or defer by their role and give a brief reason. Use short local links where available. Account for all changed paths across the guide and closing notes, and label unavailable or unread files explicitly.
 
-Use the reviewer's language for prose and headings. For a small diff, use a short walkthrough with inline checks and omit empty sections.
+Use the reviewer's language for prose, headings and emphasis labels. For a small diff, keep the walkthrough brief and skip the index if it would simply repeat the walkthrough. Omit empty sections.

@@ -6,6 +6,10 @@ disable-model-invocation: true
 
 Implement the work described by the user in the spec or tickets.
 
+## Supervised execution
+
+Only when explicitly dispatched by an Agent Loop Supervisor, use the supplied frozen ticket, discussion, Agent Brief and linked spec instead of fetching them again. Follow the same implementation, testing and diff inspection steps below. Use the supplied Worker protocol for questions. Stop after staging and inspecting the intended changes and return verification evidence for centralized review. The Supervisor dispatches `code-review` and returns required findings for correction and re-verification. Commit only the approved tree on express authorization. Never publish. All other invocations follow the standalone workflow below.
+
 If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
 Record the starting revision before making implementation changes. Call the Skill tool with [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.

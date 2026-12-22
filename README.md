@@ -20,6 +20,7 @@ Use these commands to choose the next stage of work. An explicit request to publ
 | [`triage`](skills/triage/SKILL.md) | Review incoming issues, identify what needs attention, or prepare an issue for implementation. |
 | [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
 | [`implement`](skills/implement/SKILL.md) | Implement a specification or tickets, run checks, and review changes in the working tree. |
+| [`agent-loop`](skills/agent-loop/SKILL.md) | Explicitly supervise sequential GitHub tasks on OpenCode. See [installation and limits](PROJECT_SETUP.md#agent-loop). |
 | [`pr`](skills/pr/SKILL.md) | Push the current branch and create or update its pull request. |
 | [`review-guide`](skills/review-guide/SKILL.md) | Get a prioritized reading guide for personally reviewing a pull request or local changes. |
 

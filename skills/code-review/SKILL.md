@@ -10,6 +10,10 @@ Two-axis review of the changes since a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
+## Supervised execution
+
+For an explicitly supervised review, the Supervisor dispatches both axes directly using the approved reviewer model. Give the independent reviewers their own brief below, scope, fixed point and authoritative sources. Have reviewers discover standards and inspect the diff themselves. Keep Worker identity and self-assessment out of their prompts. Return compact separate reports to the Supervisor; do not spawn another layer. Spec must assess meaningful coverage of changed behavior and cross-task interactions, flag material gaps and distinguish inspected tests from executed checks. For an explicit already-satisfied claim only, independently check existing behavior and tests against the ticket instead of requiring a diff. The standalone workflow is unchanged.
+
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
 ## Follow-up review

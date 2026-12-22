@@ -10,3 +10,5 @@ Source files:
 The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE) is preserved in [LICENSE](LICENSE). The local skill passes the review scope explicitly, adds one follow-up review after fixes, and hands off PR publication to `pr` when requested. It also reads agent briefs when implementing triaged issues, and retains the local conventions for scoping and grouping commits.
 
 For behavior-preserving structural changes, the local skill requires focused checks before and after the edit.
+
+The local supervised mode delegates review dispatch and commit authorization to Agent Loop.

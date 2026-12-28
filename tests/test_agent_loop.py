@@ -69,6 +69,11 @@ esac
         (self.cli.parents[1] / "references/worker.md").unlink()
         self.call("doctor", ok=False, **self.host)
 
+    def test_empty_installed_skill(self):
+        (self.cli.parents[2] / "implement/SKILL.md").write_text("  \n")
+        result = self.call("doctor", ok=False, **self.host)
+        self.assertIn("implement", result["error"])
+
     def test_missing_tracker_helper_reports_structured_error(self):
         self.cli.with_name("tracker.py").unlink()
         result = self.call("doctor", ok=False, **self.host)
@@ -96,6 +101,12 @@ esac
         plan = self.plan()
         return self.call("approve", digest=plan["digest"])
 
+    def test_plan_rejects_role_list_with_structured_error(self):
+        self.issue(1)
+        roles = ["supervisor", "worker", "advisor", "reviewer", "final_reviewer"]
+        result = self.plan(ok=False, issues=[1], roles=roles)
+        self.assertIn("roles", result["error"])
+
     def test_cycle(self):
         self.issue(1, [2])
         self.issue(2, [1])
@@ -111,10 +122,19 @@ esac
     def test_reopened_textual_blocker(self):
         self.issue(1, body="Blocked by: #7")
         self.issue(7, state="CLOSED")
-        plan = self.plan(issues=[1])
+        self.issue(2, [1])
+        self.issue(3)
+        plan = self.plan()
         self.call("approve", digest=plan["digest"])
         self.issue(7)
         self.call("start", issue=1, ok=False)
+        self.call("block", issue=3, reason="out of order", ok=False)
+        blocked = self.call("block", issue=1, reason="#7 reopened")
+        self.assertEqual(blocked["tasks"]["1"]["reason"], "#7 reopened")
+        self.assertEqual(blocked["ready"], [3])
+        self.call("start", issue=2, ok=False)
+        self.call("start", issue=3)
+        self.call("block", issue=1, reason="wrong issue", ok=False)
 
     def test_policy_requires_opt_in(self):
         self.issue(1)
@@ -228,6 +248,16 @@ esac
         self.git("commit", "-m", "Missing reference")
         self.call("integrate", ok=False)
         self.call("resume", ok=False)
+
+    def test_qualified_ticket_reference_must_match_repository(self):
+        self.approve()
+        self.call("start", issue=1)
+        self.review(self.stage())
+        self.git("commit", "-m", "Build (other/demo#1)")
+        self.call("integrate", ok=False)
+        self.call("resume", ok=False)
+        self.git("commit", "--amend", "-m", "Build (example/demo#1)")
+        self.assertIn(2, self.call("integrate")["ready"])
 
     def test_retry_limit(self):
         self.approve()

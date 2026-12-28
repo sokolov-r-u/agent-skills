@@ -44,8 +44,8 @@ Check exit status and `ok`. On failure read `error` and inspect `status` before 
 | `retry` | `reason` for a new implementation attempt. |
 | `submit` | `passed: true` and a nonempty `checks` summary after verification. Add `satisfied: true` only for unchanged task claims. Returns `active.tree`. On final verification failure submit `passed: false` with evidence to consume a correction round. |
 | `review` | `tree` from submission, `standards`, `spec`, `tests` as nonempty evidence summaries and `required` as an array of unresolved findings. Empty means passed. `working` means fix, `exhausted` means block. |
-| `integrate` | After the authorized Worker commit. Verifies clean tree, parent, ticket reference and approved tree. |
-| `block` | `reason` including failed checks or escalation. Preserve unfinished edits and pause if the checkout is unsafe. |
+| `integrate` | After the authorized Worker commit. Verifies clean tree, parent, ticket reference and approved tree. Use `#12` or `owner/repo#12` for the approved repository. |
+| `block` | Supply `reason` for the active assignment. With no active assignment, also supply numeric `issue` to block the first ready ticket that cannot start. Its dependents stay pending. Preserve unfinished edits and pause if the checkout is unsafe. |
 | `final` | After all eligible work, start whole-branch verification; use the same submit and review actions. |
 | `resume` | Check ownership and Git first. For another session require explicit confirmation that the old Supervisor stopped before passing `takeover: true`. For confirmed unfinished work, `preserve_work: true` retains edits. After resolving systemic failures pass `resolved: true`. If an authorized commit already exists, resume validates and integrates it. Read the resulting state before issuing another command. |
 

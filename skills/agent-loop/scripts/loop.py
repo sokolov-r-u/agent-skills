@@ -28,10 +28,11 @@ def installation():
     digest = hashlib.sha256()
     for role in ("worker", "advisor", "review", "cli"):
         guide = root / "agent-loop" / "references" / f"{role}.md"
-        require(guide.is_file() and guide.stat().st_size, f"Missing instructions: {role}")
+        require(guide.is_file() and guide.read_text().strip(), f"Missing instructions: {role}")
     for skill in ("agent-loop", "implement", "tdd", "code-review"):
         folder = root / skill
-        require((folder / "SKILL.md").is_file(), f"Missing installed skill: {skill}")
+        entry = folder / "SKILL.md"
+        require(entry.is_file() and entry.read_text().strip(), f"Missing installed skill: {skill}")
         for path in sorted(folder.rglob("*")):
             if not path.is_file() or path.suffix not in (".md", ".py", ".yaml"):
                 continue
@@ -118,6 +119,7 @@ def plan(data, branch, owner, common):
     require(not git("branch", "--list", branch), "Choose a new Integration Branch")
     info = doctor(data, common)
     roles = data["roles"]
+    require(isinstance(roles, dict), "Expected roles to map role names to model IDs")
     require(set(roles) == ROLES and set(roles.values()) <= set(data["models"]), "Verify all five models")
     require(all_strings([data["baseline"]]), "Record baseline results")
     limits = {**LIMITS, **data.get("limits", {})}
@@ -160,9 +162,12 @@ def begin(run, action, data):
     clean()
     require("active" not in run, "Finish current assignment first")
     ready = ready_issues(run)
-    if action == "start":
+    if action in ("start", "block"):
         n = data["issue"]
         require(type(n) is int and ready and n == ready[0], "Expected first eligible approved task")
+        if action == "block":
+            require(all_strings([data["reason"]]), "Explain blocker")
+            return finish(run, dict(issue=n, attempts=0, reason=data["reason"]), "blocked")
         revalidate(run, n)
         # A closed external issue is not proof of available behavior; the Worker checks that.
         run["tasks"][str(n)]["state"] = "active"
@@ -199,7 +204,7 @@ def submit(run, task, data):
 
 def finish(run, task, state):
     task["state"] = state
-    run.pop("active")
+    run.pop("active", None)
     if task["issue"] == "final":
         run["final"] = task
         complete = all(t["state"] in SUCCESS for t in run["tasks"].values())
@@ -233,7 +238,9 @@ def integrate(run, task, head):
     clean()
     require(git("show", "-s", "--format=%P", head) == run["head"], "Expected one new child commit")
     require(git("rev-parse", "HEAD^{tree}") == task["tree"], "Commit differs from reviewed tree")
-    refs = set(re.findall(r"#(\d+)\b", git("show", "-s", "--format=%B", head)))
+    repo = re.escape(run["request"]["repo"])
+    message = git("show", "-s", "--format=%B", head)
+    refs = set(re.findall(rf"(?<![\w./-])(?:{repo})?#(\d+)\b", message, re.IGNORECASE))
     if task["issue"] == "final":
         require(any(run["tasks"].get(n, {}).get("state") in SUCCESS
                     for n in refs), "Reference an affected ticket")
@@ -297,7 +304,7 @@ def transition(run, action, data):
         require("active" in run, "No active task; resume may have already integrated it. Check status.")
         return integrate(run, run["active"], head)
     require(head == run["head"], "HEAD changed; reconcile first")
-    if action in ("start", "final"):
+    if action in ("start", "final") or (action == "block" and "issue" in data):
         return begin(run, action, data)
     require("active" in run, "Start a task or final verification first")
     task = run["active"]

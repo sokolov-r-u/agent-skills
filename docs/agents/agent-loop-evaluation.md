@@ -15,6 +15,10 @@ Use an explicitly approved local evaluation for [#20](https://github.com/sokolov
 
 The offline suite checks the public CLI with temporary repositories, installed skill copies and a simulated GitHub transport. It cannot establish that a model honors the role instructions. The separate OpenCode exercise uses real delegation with simulated issues. Neither check publishes a PR.
 
+### Standalone compatibility
+
+The OpenCode exercise did not test standalone `implement` or `code-review`. To check that path, give `implement` task A alone and omit the rejection test on the first submission. Expect independent Standards and Spec reviews, a correction and a follow-up review. The reviewed edits should remain in the working tree without a commit or publication. This standalone outcome remains unverified.
+
 ## Observations for #20
 
 - The first fixture had no tests. The baseline command exited 5 and the Supervisor stopped before branch creation. Adding the explicit-invocation test produced a passing baseline for the next attempt.

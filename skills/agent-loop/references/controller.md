@@ -1,12 +1,14 @@
-# Experimental Controller CLI
+# Controller CLI
 
-The Controller is a candidate for the explicit-control MVP in [#49](https://github.com/sokolov-r-u/agent-skills/issues/49). Python 3.11+, Git, and the project's GitHub reader are required. The checked-in acceptance path uses a fake ACP v1 process in a disposable repository. Real OpenCode execution and provider permissions require separately approved host verification before this candidate can be offered for normal Runs. The separately installed [bootstrap](cli.md) remains available.
+The Controller is the default for new OpenCode Runs. Require Python 3.11+, Git and the project's GitHub reader. The matched [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) exercise used isolated OpenCode and a synthetic tracker. Treat real GitHub execution as a separately approved pilot. If prerequisites fail, stop. The [Supervisor bootstrap](bootstrap.md) requires explicit user selection.
 
 From the target checkout invoke `python3 -B <installed-agent-loop>/scripts/controller.py ACTION BRANCH` with a JSON object on stdin. The Integration Branch identifies the Run in this clone. Install the complete skill and its sibling skills outside the implementation checkout. Use a fresh branch name.
 
 ## Approve a plan
 
-Call `plan` with the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, approved commands, explicit model and effort assignments, limits, and fixture adapter command. Review the returned requirements, dependency order, branch, roles and limits before approving the exact digest.
+Call `plan` with the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, approved commands, explicit model and effort assignments, limits and one adapter. Review the returned requirements, dependency order, branch, roles and limits before approving the exact digest.
+
+The example below is for offline tests only. For real work use the [isolated host profile](#isolated-host-profile) and the approved role assignments.
 
 ```json
 {
@@ -36,9 +38,11 @@ Record the Coordinator's actual model and effort in the approval presented to th
 
 Before approval, tell the developer that closing the tab or application may leave work running and consuming the approved budget. Show the Run ID, branch and terminal control commands. Closing an observer issues no request. The controller does not attach to tab lifetime.
 
-## Real-host verification
+## Isolated host profile
 
-The `fixture_acp` field selects a scenario from the installed offline fixture. For a separately approved OpenCode experiment, use a disposable checkout with synthetic tracker data and no Git remote. Run OpenCode in the approved sandbox. OpenCode's permission configuration alone does not provide process isolation. Replace `fixture_acp` with `verification_acp`, an object with the approved sandboxed ACP launch `argv`, a `sandbox` description and the separate `approval` reference. Set an explicit `limits.prompts` cap. The ACP command inside the sandbox is `opencode acp`. Plan approval binds the configuration to the adapter command, models, effort and cap. The host must advertise and confirm model and effort before prompting. Verify pause, cancellation, recovery and independent reviews under this same host and permissions profile before claiming normal Run support.
+Use a separate clean copy of the approved repository at the verified base SHA, without Git remotes. Never remove remotes from the developer's checkout. For a GitHub pilot, verify the source repository and base before copying. Give the Controller read access to the named repository and issues; keep tracker credentials outside the agent sandbox. Keep the copy and its local branch available for inspection and recovery.
+
+Run OpenCode in the approved sandbox. OpenCode's permission configuration alone does not provide process isolation. Replace `fixture_acp` with `verification_acp`, an object with the approved sandboxed ACP launch `argv`, a `sandbox` description and the separate `approval` reference. Set an explicit `limits.prompts` cap. The ACP command inside the sandbox is `opencode acp`. Plan approval binds the configuration to the adapter command, models, effort and cap. Confirm `host_mode` is `verification` before approval. The host must advertise and confirm model and effort before prompting. Verify pause, cancellation, recovery and independent reviews under this same host and permissions profile before claiming normal Run support.
 
 When a host profile uses a shell wrapper, expose the exact approved invocations for inspecting the parent and staged tree, inspecting the branch against its base, staging scoped changes, and creating the authorized commit. Validate those invocations in the sandbox before dispatch. Role prompts must be able to use the wrapper without guessing its command syntax.
 

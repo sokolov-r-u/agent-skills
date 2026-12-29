@@ -1,5 +1,6 @@
 """Public Controller scenarios using the same disposable tracker as the bootstrap."""
 import json
+import re
 import subprocess
 import sys
 import time
@@ -71,6 +72,29 @@ class Controller(unittest.TestCase):
         self.assertIsNone(status["metrics"]["cache_write_tokens"])
         self.assertIsNone(status["metrics"]["model_calls"])
         self.assertNotIn("must never be persisted", json.dumps(status))
+
+    def test_installed_skill_default_entry(self):
+        skill = self.cli.parents[1]
+        entry = (skill / "SKILL.md").read_text()
+        self.assertIn("[Python Controller](references/controller.md) by default", entry)
+        self.assertIn("[Supervisor bootstrap](references/bootstrap.md) only on explicit user request", entry)
+        command = re.search(r"`python3 -B <installed-agent-loop>/(\S+) ACTION BRANCH`", entry)
+        self.assertIsNotNone(command)
+        self.cli = skill / command[1]
+        self.assertEqual(self.cli.name, "controller.py")
+        for link in re.findall(r"\]\((references/[^)]+)\)", entry):
+            self.assertTrue((skill / link).is_file(), link)
+        plan = self.call(
+            "plan", repo="example/demo", base=self.fixture.base, issues=[1],
+            baseline="suite passed", limits={"prompts": 7},
+            checks=[{"argv": ["git", "diff", "--check"], "label": "whitespace"}],
+            roles=self.models, coordinator={"model": "fixture/coordinator", "effort": "medium"},
+            verification_acp={"argv": [sys.executable, "-B", str(self.host), "success"],
+                              "sandbox": "disposable test repository", "approval": "fixture consent"})
+        self.assertEqual(plan["host_mode"], "verification")
+        self.assertEqual(plan["metrics"]["prompts"], 0)
+        self.assertEqual(self.call("approve", digest=plan["digest"])["phase"], "completed")
+        self.assertEqual(self.call("status")["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
 
     def test_isolated_host_verification_requires_explicit_budget(self):
         baseline = dict(

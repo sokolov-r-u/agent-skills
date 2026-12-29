@@ -81,4 +81,10 @@ The supervised test `test_required_ticket_correction_reuses_worker_and_reviews_f
 
 Install the four sibling skill directories from the pinned candidate package outside the evaluation checkout. The package contains `agent-loop`, `implement`, `tdd` and `code-review`. Its installation fingerprint matches the successful live delivery repeat. Use the [Controller CLI contract](../../skills/agent-loop/references/controller.md) with the separately approved OpenCode verification profile.
 
-For [#51](https://github.com/sokolov-r-u/agent-skills/issues/51), reuse the pinned #39 A/B/C checkout, grader, role assignments and limits. Compare ACP requests, sessions, routine Coordinator turns, elapsed time, verification outcomes and any observable provider metrics. Preserve unknown values. The one-ticket verification evidence is distinct from the matched run and does not replace it.
+### Matched sequential comparison for #51
+
+The [#51 evaluation](https://github.com/sokolov-r-u/agent-skills/issues/51) reused the pinned #39 A/B/C seed, synthetic tracker, independent grader and role assignments. The first attempt stopped on an invalid review report; the corrected review contract specifies field types and rejects invalid evidence with field-specific errors. A later attempt integrated A and B but exposed a README doctest wrapper mismatch.
+
+With the corrected wrapper, the pinned Controller delivered all three tickets on OpenCode 2.6.7. Both independent review axes accepted each ticket and the final tree, and all 17 external checks passed. The tracker and installation were unchanged. This is one exploratory comparison; the bootstrap control recovered from a provider interruption, so the pair does not establish a general time or cost advantage.
+
+A subsequent recovery-status fix preserved the blocker in interruption history without leaving it on an integrated ticket. It passed independent code review and the 59-test offline suite; it was not installed for the completed live comparison. The synthetic result does not verify the real-tracker execution path.

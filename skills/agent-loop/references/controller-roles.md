@@ -28,4 +28,25 @@ For `advise`, inspect the supplied evidence in the temporary checkout. Return `a
 
 ## Reviewers
 
-For `review`, check the supplied fixed point in the temporary checkout. Standards discovers applicable project conventions. Spec verifies behavior and whether tests meaningfully protect it. Reuse the supplied shared review instructions for the assigned axis. Do not delegate or edit. Return `review_reported` with nonempty `evidence`, `tests`, `checks`, and an array of `required` findings. Identify checks you ran and checks you inspected. An empty array indicates acceptance on your axis. Supply actionable evidence for each finding.
+For ticket and final `review` assignments, check the supplied fixed point in the temporary checkout. Standards discovers applicable project conventions. Spec verifies behavior and whether tests meaningfully protect it. Reuse the supplied shared review instructions for the assigned axis. Do not delegate or edit.
+
+Return `outcome: "review_reported"` and the exact assignment `identity`. Include all four fields below:
+
+| Field | JSON type | Content |
+| --- | --- | --- |
+| `evidence` | Nonempty string | Explain the review conclusion and cite the relevant code or behavior. |
+| `tests` | Nonempty string | Assess what the tests protect and identify material gaps. |
+| `checks` | Nonempty string | Distinguish checks you ran from checks you only inspected. |
+| `required` | Array of nonempty strings | Give actionable evidence for each required finding. Use `[]` if there are none. |
+
+Use one string per text field even when listing several observations. `required` is the only array. For example, alongside the exact assignment `identity`:
+
+```json
+{
+  "outcome": "review_reported",
+  "evidence": "The staged change preserves the existing currency label.",
+  "tests": "Tests cover ordinary, empty and negative inputs.",
+  "checks": "Ran the unit tests successfully and inspected the staged diff.",
+  "required": []
+}
+```

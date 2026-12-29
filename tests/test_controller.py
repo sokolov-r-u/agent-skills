@@ -160,6 +160,37 @@ class Controller(unittest.TestCase):
     def test_out_of_phase_commit_report_rejected(self):
         self.assert_refused_report("out-of-phase", "Out-of-phase assignment report")
 
+    def test_array_review_evidence_interrupts_without_authorizing_commit(self):
+        plan = self.plan("review-arrays")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        self.assertEqual(result["active"]["state"], "reviewing")
+        self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
+        self.assertIn("Standards review for ticket #1", result["reason"])
+        self.assertIn("tests must be a nonempty string", result["reason"])
+        self.assertIn("checks must be a nonempty string", result["reason"])
+        self.assertEqual([event["operation"] for event in result["events"]
+                          if event["event"] == "dispatch"], ["work", "review"])
+
+    def test_missing_review_evidence_interrupts(self):
+        self.assert_refused_report("review-missing", "evidence must be a nonempty string")
+
+    def test_blank_review_evidence_interrupts(self):
+        self.assert_refused_report("review-blank", "tests must be a nonempty string")
+
+    def test_malformed_final_review_evidence_does_not_verify_integration(self):
+        plan = self.plan("final-review-malformed")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("Spec review for final integration", result["reason"])
+        self.assertIn("checks must be a nonempty string", result["reason"])
+        self.assertIn("required must be an array of nonempty strings", result["reason"])
+        self.assertNotIn("final", result)
+        self.assertEqual(result["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
+        self.assertEqual(result["active"]["state"], "reviewing")
+        self.assertEqual(result["active"]["tree"], self.fixture.git("rev-parse", "HEAD^{tree}"))
+
     def test_fixture_path_refuses_other_acp_host(self):
         plan = self.plan("not-fixture")
         result = self.call("approve", digest=plan["digest"])
@@ -237,6 +268,24 @@ class Controller(unittest.TestCase):
         self.assertEqual(result["active"]["state"], "authorized")
         self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
         self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+
+    def test_worker_blocker_with_unfinished_edits_preserves_the_reason_and_work(self):
+        plan = self.plan("blocked-dirty")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("Resolve working changes with the user first", result["reason"])
+        self.assertIn("README doctest could not import the fixture module", result["reason"])
+        self.assertEqual(result["active"]["state"], "working")
+        self.assertEqual((self.fixture.repo / "ticket-1").read_text(), "unfinished")
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        self.assertEqual(result["metrics"]["prompts"], 1)
+
+        resumed = self.call("resume", preserve_work=True)
+        self.assertEqual(resumed["phase"], "completed")
+        self.assertEqual(resumed["tasks"]["1"]["state"], "integrated")
+        self.assertNotIn("reason", resumed["tasks"]["1"])
+        self.assertTrue(any("README doctest could not import" in event.get("reason", "")
+                            for event in resumed["events"] if event["event"] == "controller_stopped"))
 
     def test_required_fixes_exhausted_needs_attention(self):
         plan = self.plan("exhausted", task_fixes=0)

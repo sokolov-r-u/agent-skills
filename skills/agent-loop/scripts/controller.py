@@ -273,9 +273,16 @@ class Controller:
                                axis=axis, guide=self.guide("controller-roles.md"),
                                shared_review=self.skill("code-review"), command_results=task["checks"])
                 report = self.dispatch(role, task, "review", sources, ["review_reported"], cwd=root)
-            for key in ("evidence", "tests", "checks"):
-                require(loop.all_strings([report[key]]), "Incomplete independent review")
-            require(report["required"] == [] or strings(report["required"]), "Invalid review findings")
+            errors = [
+                f"{key} must be a nonempty string"
+                for key in ("evidence", "tests", "checks")
+                if not loop.all_strings([report.get(key)])
+            ]
+            required = report.get("required")
+            if required != [] and not strings(required):
+                errors.append("required must be an array of nonempty strings (use [] for no findings)")
+            scope = "final integration" if task["issue"] == "final" else f"ticket #{task['issue']}"
+            require(not errors, f"Invalid {axis.title()} review for {scope}: {'; '.join(errors)}")
             self.verify_git(task)
             reports[axis] = {key: report[key] for key in ("evidence", "tests", "checks", "required")}
             self.event("review_axis", ticket=task["issue"], axis=axis, tree=task["tree"],
@@ -350,7 +357,10 @@ class Controller:
                     "question", "alternatives", "consequences", "recommendation", "evidence")}
                 raise Interrupted("pause", True)
             if outcome == "blocked":
-                loop.clean()
+                try:
+                    loop.clean()
+                except ValueError as error:
+                    raise ValueError(f"{error}. Worker blocker: {result['evidence']}") from error
                 task["reason"] = result["evidence"]
                 loop.finish(self.run, task, "blocked")
                 return

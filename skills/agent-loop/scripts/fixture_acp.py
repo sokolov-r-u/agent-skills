@@ -79,6 +79,18 @@ def prompt(request):
                 required.append("Fix cross-ticket interaction")
         report.update(outcome="review_reported", required=required,
                       tests="asserted observed behavior", checks="independent check passed")
+        if scenario == "review-arrays" and identity["role"] == "standards":
+            report.update(tests=["asserted observed behavior"], checks=["independent check passed"])
+        elif scenario == "review-missing" and identity["role"] == "standards":
+            del report["evidence"]
+        elif scenario == "review-blank" and identity["role"] == "standards":
+            report["tests"] = " \t"
+        elif scenario == "final-review-malformed" and identity["role"] == "final_spec":
+            report.update(checks={"passed": True}, required=[False])
+    elif (operation == "work" and scenario == "blocked-dirty" and ticket != "final"
+          and not Path(f"ticket-{ticket}").exists()):
+        Path(f"ticket-{ticket}").write_text("unfinished")
+        report.update(outcome="blocked", evidence="README doctest could not import the fixture module")
     else:
         if ticket == "final":
             integration = sources["integration"]

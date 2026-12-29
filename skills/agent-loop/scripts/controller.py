@@ -39,7 +39,18 @@ def strings(value):
     return isinstance(value, list) and loop.all_strings(value)
 
 
-def host_command(data, remotes):
+def check_repository(repo):
+    require(isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo),
+            "Expected owner/repository")
+    require(loop.command("gh", "repo", "view", repo, "--json", "nameWithOwner",
+                         "--jq", ".nameWithOwner") == repo, "Repository identity mismatch")
+    remotes = loop.git("remote", "-v")
+    if remotes:
+        require(any(re.search(rf"[:/]{re.escape(repo)}(?:\.git)?\s+\(fetch\)$", line, re.I)
+                    for line in remotes.splitlines()), "Checkout remote does not match repository")
+
+
+def host_command(data):
     fixture = data.get("fixture_acp")
     probe = data.get("verification_acp")
     require((fixture is None) != (probe is None),
@@ -50,7 +61,6 @@ def host_command(data, remotes):
         script = Path(__file__).with_name("fixture_acp.py").resolve()
         require(script.is_file(), "Reinstall the bundled ACP fixture")
         return "fixture", [sys.executable, "-IB", str(script), fixture]
-    require(not remotes, "Host verification requires a disposable checkout without a remote")
     require(isinstance(probe, dict) and set(probe) == {"argv", "sandbox", "approval"}
             and strings(probe["argv"]) and loop.all_strings([probe["sandbox"], probe["approval"]]),
             "Record the ACP command, sandbox and separate host verification approval")
@@ -64,16 +74,8 @@ def make_plan(data, branch):
     require(isinstance(data.get("limits"), dict), "Expected an execution limits object")
     require(loop.git("rev-parse", "HEAD") == data["base"], "Check out the approved base")
     require(not loop.git("branch", "--list", branch), "Choose a new Integration Branch")
-    repo = data["repo"]
-    require(isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo),
-            "Expected owner/repository")
-    require(loop.command("gh", "repo", "view", repo, "--json", "nameWithOwner",
-                         "--jq", ".nameWithOwner") == repo, "Repository identity mismatch")
-    remotes = loop.git("remote", "-v")
-    if remotes:
-        require(any(re.search(rf"[:/]({re.escape(repo)})(?:\.git)?(?:\s|$)", line)
-                    for line in remotes.splitlines()), "Checkout remote does not match repository")
-    mode, argv = host_command(data, remotes)
+    check_repository(data["repo"])
+    mode, argv = host_command(data)
     require(all(Path(__file__).resolve().parents[1].joinpath("references", name).is_file()
                 for name in ("controller.md", "controller-roles.md")), "Reinstall the complete Controller skill")
     roles = data["roles"]
@@ -593,6 +595,7 @@ def write(action, branch, path, data):
         loop.git("switch", "-c", branch, run["head"])
     elif action == "resume":
         require(run["phase"] in ("creating", "paused", "interrupted", "executing"), "Run cannot resume")
+        check_repository(run["request"]["repo"])
         require(not run["children"] or all(group_stopped(pid) for pid in run["children"]),
                 "Previous child activity is uncertain")
         require(not (run["uncertain_stop"] or run["phase"] == "executing")

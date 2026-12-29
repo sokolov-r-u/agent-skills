@@ -74,6 +74,8 @@ class Controller(unittest.TestCase):
         self.assertNotIn("must never be persisted", json.dumps(status))
 
     def test_installed_skill_default_entry(self):
+        self.fixture.git("remote", "add", "origin", "https://github.com/example/demo.git")
+        remotes = self.fixture.git("remote", "-v")
         skill = self.cli.parents[1]
         entry = (skill / "SKILL.md").read_text()
         self.assertIn("[Python Controller](references/controller.md) by default", entry)
@@ -95,6 +97,25 @@ class Controller(unittest.TestCase):
         self.assertEqual(plan["metrics"]["prompts"], 0)
         self.assertEqual(self.call("approve", digest=plan["digest"])["phase"], "completed")
         self.assertEqual(self.call("status")["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
+        self.assertEqual(self.fixture.git("remote", "-v"), remotes)
+        self.assertEqual(self.fixture.git("rev-parse", "main"), self.fixture.base)
+        self.assertEqual(self.fixture.git("branch", "--show-current"), self.fixture.branch)
+
+    def test_linked_worktree_keeps_main_checkout_and_shared_remote(self):
+        f = self.fixture
+        url = "git@github.com:example/demo.git"
+        f.git("remote", "add", "origin", url)
+        main = f.repo
+        linked = main.parent / "linked"
+        f.git("worktree", "add", "--detach", str(linked), f.base)
+        f.repo = linked
+        plan = self.plan()
+        self.assertEqual(self.call("approve", digest=plan["digest"])["phase"], "completed")
+        self.assertEqual(f.git("branch", "--show-current"), f.branch)
+        f.repo = main
+        self.assertEqual(f.git("branch", "--show-current"), "main")
+        self.assertEqual(f.git("rev-parse", "HEAD"), f.base)
+        self.assertEqual(f.git("remote", "get-url", "origin"), url)
 
     def test_isolated_host_verification_requires_explicit_budget(self):
         baseline = dict(
@@ -108,7 +129,13 @@ class Controller(unittest.TestCase):
         planned = self.call("plan", limits={"prompts": 7}, **baseline)
         self.assertEqual(planned["host_mode"], "verification")
         self.assertEqual(planned["metrics"]["prompts"], 0)
-        self.fixture.git("remote", "add", "origin", "https://github.com/example/demo.git")
+        self.fixture.git("remote", "add", "origin", "git@github.com:example/demo.git")
+        planned = self.call("plan", limits={"prompts": 7}, **baseline)
+        self.fixture.git("remote", "set-url", "--push", "origin", "git@github.com:example/demo.git")
+        self.fixture.git("remote", "set-url", "origin", "git@github.com:example/other.git")
+        rejected = self.call("approve", expected=False, digest=planned["digest"])
+        self.assertIn("Checkout remote does not match", rejected["error"])
+        self.assertEqual(self.fixture.git("branch", "--show-current"), "main")
         self.call("plan", expected=False, limits={"prompts": 7}, **baseline)
 
     def test_corrected_ticket_order_and_cross_ticket_fix(self):

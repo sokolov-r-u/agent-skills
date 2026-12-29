@@ -40,7 +40,9 @@ Before approval, tell the developer that closing the tab or application may leav
 
 ## Isolated host profile
 
-Use a separate clean copy of the approved repository at the verified base SHA, without Git remotes. Never remove remotes from the developer's checkout. For a GitHub pilot, verify the source repository and base before copying. Give the Controller read access to the named repository and issues; keep tracker credentials outside the agent sandbox. Keep the copy and its local branch available for inspection and recovery.
+Run directly in the clean project checkout or a linked worktree at the approved base SHA. Approval switches that checkout to the new local Integration Branch. Leave all remotes intact. When remotes exist, at least one fetch URL must match the approved owner/repository path. Verify the source host and base before approval; a path match alone does not establish provenance. Disposable copies without remotes remain supported.
+
+Give the Controller read access to the named repository and issues. Keep tracker credentials and Git publishing credentials outside the agent sandbox. Restrict its commands to approved local operations. Never push, create a PR or modify the tracker as part of a Run. Publication requires a separate user request.
 
 Run OpenCode in the approved sandbox. OpenCode's permission configuration alone does not provide process isolation. Replace `fixture_acp` with `verification_acp`, an object with the approved sandboxed ACP launch `argv`, a `sandbox` description and the separate `approval` reference. Set an explicit `limits.prompts` cap. The ACP command inside the sandbox is `opencode acp`. Plan approval binds the configuration to the adapter command, models, effort and cap. Confirm `host_mode` is `verification` before approval. The host must advertise and confirm model and effort before prompting. Verify pause, cancellation, recovery and independent reviews under this same host and permissions profile before claiming normal Run support.
 

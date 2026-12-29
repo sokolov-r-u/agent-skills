@@ -72,7 +72,7 @@ def clean():
         require(not Path(git("rev-parse", "--git-path", marker)).exists(), "Git operation in progress")
 
 
-def freeze(data, retain_external=False):
+def freeze(data):
     numbers = data["issues"]
     specs = data.get("specs", [])
     require(isinstance(numbers, list) and numbers and isinstance(specs, list)
@@ -89,19 +89,16 @@ def freeze(data, retain_external=False):
         if issue.get("parent"):
             specs = specs + [issue["parent"]["number"]]
         dependencies[str(n)] = blockers(repo, issue)
-        internal = set(dependencies[str(n)]) & set(numbers)
-        require(not (internal if retain_external else dependencies[str(n)])
-                or data.get("local_dependencies") is True,
+        require(not dependencies[str(n)] or data.get("local_dependencies") is True,
                 "Project must explicitly allow run-local dependencies")
         for blocker in dependencies[str(n)]:
-            require(retain_external or blocker in numbers, f"Open blocker outside plan: #{blocker}")
+            require(blocker in numbers, f"Open blocker outside plan: #{blocker}")
     for n in set(specs):
         if str(n) not in snapshots:
             snapshots[str(n)] = fetch(repo, n)
     order = []
     while len(order) < len(numbers):
-        eligible = [n for n in numbers if n not in order
-                    and set(dependencies[str(n)]) & set(numbers) <= set(order)]
+        eligible = [n for n in numbers if n not in order and set(dependencies[str(n)]) <= set(order)]
         require(eligible, "Circular dependency")
         order.append(eligible[0])
     return snapshots, dependencies, order
@@ -238,8 +235,6 @@ def review(run, task, data):
 
 def integrate(run, task, head):
     require(task["state"] == "authorized", "No authorized commit")
-    require(git("branch", "--show-current") == run["branch"], "Wrong Integration Branch")
-    require(git("rev-parse", f"refs/heads/{run['branch']}") == head, "Commit is not on the Integration Branch")
     clean()
     require(git("show", "-s", "--format=%P", head) == run["head"], "Expected one new child commit")
     require(git("rev-parse", "HEAD^{tree}") == task["tree"], "Commit differs from reviewed tree")

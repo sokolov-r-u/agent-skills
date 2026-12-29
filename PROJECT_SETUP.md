@@ -26,6 +26,4 @@ Use OpenCode with fresh model-selectable subagents on a POSIX host, Python 3.10+
 
 Start with a clean checkout: `/agent-loop implement GitHub issues #12 and #13 sequentially`. Review the plan before approving. Keep publication separate. Parallel execution, automatic cleanup and other hosts are outside this first release.
 
-The [Controller candidate](skills/agent-loop/references/controller.md) requires Python 3.11+. Keep the verified bootstrap installed separately throughout migration. Use the candidate's public CLI with a fake ACP server and a disposable checkout. Install all sibling skills at the same candidate revision and use its absolute CLI path. The real OpenCode path stays unavailable for normal Controller Runs until the explicit controls and independent review have been verified.
-
-Run the offline suite from the collection root with `python3 -B -m unittest discover -s tests`. It uses disposable Git repositories, simulated GitHub responses and a fake ACP server. The [OpenCode release check](docs/agents/agent-loop-evaluation.md) requires separate approval before model calls.
+Run the offline suite from the collection root with `python3 -B -m unittest discover -s tests`. It uses disposable Git repositories and simulated GitHub responses. The [OpenCode release check](docs/agents/agent-loop-evaluation.md) requires separate approval before model calls.

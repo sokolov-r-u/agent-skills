@@ -1,5 +1,7 @@
 # Centralize subagent orchestration in the Supervisor
 
+Superseded for Controller Runs by [ADR 0006](0006-controller-owned-execution.md). This decision describes the verified bootstrap.
+
 If Workers create their own reviewers and Advisors, the Supervisor can lose track of model assignments, costs and shared decisions. The Supervisor will dispatch all roles directly and enforce the approved limits.
 
 ## Consequences

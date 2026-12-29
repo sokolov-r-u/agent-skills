@@ -1,0 +1,5 @@
+interface:
+  display_name: "Agent Loop"
+  short_description: "Supervise approved GitHub tasks on a local branch"
+policy:
+  allow_implicit_invocation: false

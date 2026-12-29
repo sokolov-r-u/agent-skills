@@ -8,4 +8,6 @@ Use GitHub sub-issues to link child tickets and native issue dependencies to rec
 
 Apply labels according to [triage labels](triage-labels.md).
 
+**Agent Loop exception:** Within one explicitly approved Run only, a selected blocker can satisfy a dependency after required checks and independent review pass and the result is available on the Integration Branch. Independently verified existing behavior also qualifies. Recheck availability after recovery. Keep tracker status and edges intact. External blockers, other Runs and standalone workflows retain the closed-blocker rule. See [ADR 0001](../adr/0001-separate-tracker-and-execution-state.md).
+
 **PRs as a request surface: no.**

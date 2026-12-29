@@ -1,6 +1,6 @@
 # Skill dependencies for Agent Loop
 
-Use this guide when changing a shared skill or updating it from upstream. It records the design for Agent Loop. Supervised execution and the associated handoffs are planned; the existing skills still run independently.
+Use this guide when changing a shared skill or updating it from upstream. Supervised execution is available in the separately installed bootstrap. The Controller candidate exercises its role handoffs with a fake ACP server. Standalone skills retain their own entry points.
 
 ## What to check when a skill changes
 

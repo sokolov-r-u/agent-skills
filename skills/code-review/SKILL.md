@@ -12,7 +12,7 @@ Both axes run as **parallel sub-agents** so they don't pollute each other's cont
 
 ## Supervised execution
 
-For an explicitly supervised review, the Supervisor dispatches both axes directly using the approved reviewer model. Give the independent reviewers their own brief below, scope, fixed point and authoritative sources. Have reviewers discover standards and inspect the diff themselves. Keep Worker identity and self-assessment out of their prompts. Return compact separate reports to the Supervisor; do not spawn another layer. Spec must assess meaningful coverage of changed behavior and cross-task interactions, flag material gaps and distinguish inspected tests from executed checks. For an explicit already-satisfied claim only, independently check existing behavior and tests against the ticket instead of requiring a diff. The standalone workflow is unchanged.
+For explicitly supervised review, the Controller or bootstrap Supervisor dispatches both axes directly using the approved reviewer models. Each reviewer follows the supplied assignment protocol, scope, fixed point and authoritative sources. Discover standards and inspect the diff independently. Keep Worker identity and self-assessment out of reviewer prompts. Return a compact report for the assigned axis without spawning another layer. Spec must assess meaningful coverage of changed behavior and cross-task interactions, flag material gaps and distinguish inspected tests from executed checks. For an explicit already-satisfied claim, independently check existing behavior and tests against the ticket. All other invocations follow the standalone workflow below.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 

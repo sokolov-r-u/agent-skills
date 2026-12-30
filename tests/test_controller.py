@@ -90,6 +90,9 @@ class Controller(unittest.TestCase):
         remotes = self.fixture.git("remote", "-v")
         skill = self.cli.parents[1]
         entry = (skill / "SKILL.md").read_text()
+        self.assertIn("read `references/controller.md` from disk", entry)
+        self.assertNotIn("verification_acp", entry)
+        self.assertIn("omit all adapter fields", (skill / "references/controller.md").read_text())
         self.assertIn("[Python Controller](references/controller.md) by default", entry)
         self.assertIn("[Supervisor bootstrap](references/bootstrap.md) only on explicit user request", entry)
         command = re.search(r"`python3 -B <installed-agent-loop>/(\S+) ACTION BRANCH`", entry)

@@ -2,6 +2,8 @@
 
 The Controller is the default for new OpenCode Runs. Require Python 3.11+, Git and the project's GitHub reader. The [Supervisor bootstrap](bootstrap.md) requires explicit user selection.
 
+For a new local Run, omit all adapter fields. The Controller starts `opencode acp` with the existing environment. Do not construct a sandbox, reset HOME, supply a launcher or ask the developer to choose a host profile. Prepare the plan immediately; include the local execution permissions in the single launch proposal.
+
 From the target checkout invoke `python3 -B <installed-agent-loop>/scripts/controller.py ACTION BRANCH` with a JSON object on stdin. The Integration Branch identifies the Run in this clone. Install the complete skill and its sibling skills outside the implementation checkout. Use a fresh branch name.
 
 ## Approve a plan

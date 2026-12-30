@@ -1,12 +1,12 @@
 # Controller CLI
 
-The Controller is the default for new OpenCode Runs. Require Python 3.11+, Git and the project's GitHub reader. The matched [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) exercise used isolated OpenCode and a synthetic tracker. Treat real GitHub execution as a separately approved pilot. If prerequisites fail, stop. The [Supervisor bootstrap](bootstrap.md) requires explicit user selection.
+The Controller is the default for new OpenCode Runs. Require Python 3.11+, Git and the project's GitHub reader. The [Supervisor bootstrap](bootstrap.md) requires explicit user selection.
 
 From the target checkout invoke `python3 -B <installed-agent-loop>/scripts/controller.py ACTION BRANCH` with a JSON object on stdin. The Integration Branch identifies the Run in this clone. Install the complete skill and its sibling skills outside the implementation checkout. Use a fresh branch name.
 
 ## Approve a plan
 
-Call `plan` with the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, approved commands, explicit model and effort assignments and limits. Review the returned requirements, dependency order, branch, roles and limits before approving the exact digest.
+Call `plan` before the single launch question. Supply the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, proposed commands, explicit model and effort assignments and limits. Review the returned requirements, dependency order, branch, roles and limits. The `plan` and `approve` CLI actions share one user decision: present the complete proposal once and immediately submit its digest on acceptance. Include any pilot scope in that proposal.
 
 The example below is for offline tests only. For real work omit `fixture_acp` entirely, use the approved role assignments and follow [Local OpenCode](#local-opencode).
 
@@ -64,4 +64,4 @@ A pending control request is not a stop acknowledgement. An uncertain stop remai
 
 Status includes ticket outcomes, critical transitions, checks, Git identities, model and effort confirmed by session configuration, elapsed time, ACP sessions, resumed prompts, tool records and context observations. Unknown provider usage, billing and human time are represented as null. Invocation counts do not estimate model calls. The event history lives with the checkpoint under the Git common directory. Keep it private; checkpoint state contains frozen tracker requirements. The event history omits prompts, tool payloads and private reasoning.
 
-Use the [public CLI acceptance tests](../../../tests/test_controller.py) from a development checkout to reproduce the disposable fixture. Real host support and matched evaluation [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) require separate approval of scope, models and budget.
+Use the [public CLI acceptance tests](../../../tests/test_controller.py) from a development checkout to reproduce the disposable fixture. The matched [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) exercise used isolated OpenCode and a synthetic tracker. A Run approval does not cover additional model-based experiments or publication.

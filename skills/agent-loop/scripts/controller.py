@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -51,22 +52,20 @@ def check_repository(repo):
 
 
 def host_command(data):
-    fixture = data.get("fixture_acp")
-    probe = data.get("verification_acp")
-    require((fixture is None) != (probe is None),
-            "Choose a fake ACP fixture or a separately approved isolated verification")
-    if fixture is not None:
+    require("verification_acp" not in data,
+            "Legacy verification_acp plan: review local OpenCode permissions and create a new plan")
+    if "fixture_acp" in data:
+        fixture = data["fixture_acp"]
         require(isinstance(fixture, str) and re.fullmatch(r"[a-z][a-z-]{0,40}", fixture),
                 "Supply a bundled ACP fixture scenario name")
         script = Path(__file__).with_name("fixture_acp.py").resolve()
         require(script.is_file(), "Reinstall the bundled ACP fixture")
         return "fixture", [sys.executable, "-IB", str(script), fixture]
-    require(isinstance(probe, dict) and set(probe) == {"argv", "sandbox", "approval"}
-            and strings(probe["argv"]) and loop.all_strings([probe["sandbox"], probe["approval"]]),
-            "Record the ACP command, sandbox and separate host verification approval")
     require(type(data["limits"].get("prompts")) is int and data["limits"]["prompts"] > 0,
-            "Set an explicit approved prompt cap for host verification")
-    return "verification", probe["argv"]
+            "Set an explicit approved prompt cap for OpenCode")
+    executable = shutil.which("opencode")
+    require(executable, "OpenCode is missing from PATH; install it before planning")
+    return "opencode", [str(Path(executable).absolute()), "acp"]
 
 
 def make_plan(data, branch):
@@ -470,6 +469,9 @@ def report(run):
             requirements=run["snapshots"],
             warning=WARNING, controls=CONTROLS,
         )
+        if run["host_mode"] == "opencode":
+            result["command"] = run["argv"]
+            result["warning"] += " OpenCode uses your current environment and permissions without additional isolation."
     events = run["events"]
     tools = {}
     usage = {event["session"]: {} for event in events if event["event"] == "session"}

@@ -73,7 +73,19 @@ class Controller(unittest.TestCase):
         self.assertIsNone(status["metrics"]["model_calls"])
         self.assertNotIn("must never be persisted", json.dumps(status))
 
+    def install_test_opencode(self):
+        executable = self.fixture.repo.parent / "opencode"
+        executable.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            "assert sys.argv[1:] == ['acp']\n"
+            "assert os.environ['TEST_PROFILE'] == 'inherited'\n"
+            f"os.execl(sys.executable, sys.executable, '-B', {str(self.host)!r}, 'success')\n")
+        executable.chmod(0o700)
+        self.fixture.env["TEST_PROFILE"] = "inherited"
+
     def test_installed_skill_default_entry(self):
+        self.install_test_opencode()
         self.fixture.git("remote", "add", "origin", "https://github.com/example/demo.git")
         remotes = self.fixture.git("remote", "-v")
         skill = self.cli.parents[1]
@@ -90,10 +102,8 @@ class Controller(unittest.TestCase):
             "plan", repo="example/demo", base=self.fixture.base, issues=[1],
             baseline="suite passed", limits={"prompts": 7},
             checks=[{"argv": ["git", "diff", "--check"], "label": "whitespace"}],
-            roles=self.models, coordinator={"model": "fixture/coordinator", "effort": "medium"},
-            verification_acp={"argv": [sys.executable, "-B", str(self.host), "success"],
-                              "sandbox": "disposable test repository", "approval": "fixture consent"})
-        self.assertEqual(plan["host_mode"], "verification")
+            roles=self.models, coordinator={"model": "fixture/coordinator", "effort": "medium"})
+        self.assertEqual(plan["host_mode"], "opencode")
         self.assertEqual(plan["metrics"]["prompts"], 0)
         self.assertEqual(self.call("approve", digest=plan["digest"])["phase"], "completed")
         self.assertEqual(self.call("status")["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
@@ -117,17 +127,18 @@ class Controller(unittest.TestCase):
         self.assertEqual(f.git("rev-parse", "HEAD"), f.base)
         self.assertEqual(f.git("remote", "get-url", "origin"), url)
 
-    def test_isolated_host_verification_requires_explicit_budget(self):
+    def test_opencode_requires_explicit_budget_and_matching_remote(self):
+        self.install_test_opencode()
         baseline = dict(
             repo="example/demo", base=self.fixture.base, issues=[1], baseline="suite passed",
             checks=[{"argv": ["git", "diff", "--check"], "label": "whitespace"}],
             roles=self.models, coordinator={"model": "fixture/coordinator", "effort": "medium"},
-            verification_acp={"argv": [sys.executable, str(self.host), "success"],
-                              "sandbox": "disposable test repository", "approval": "fixture consent"},
         )
         self.call("plan", expected=False, limits={}, **baseline)
+        self.call("plan", expected=False, limits={"prompts": 7}, verification_acp={}, **baseline)
+        self.call("plan", expected=False, limits={"prompts": 7}, fixture_acp=None, **baseline)
         planned = self.call("plan", limits={"prompts": 7}, **baseline)
-        self.assertEqual(planned["host_mode"], "verification")
+        self.assertEqual(planned["host_mode"], "opencode")
         self.assertEqual(planned["metrics"]["prompts"], 0)
         self.fixture.git("remote", "add", "origin", "git@github.com:example/demo.git")
         planned = self.call("plan", limits={"prompts": 7}, **baseline)

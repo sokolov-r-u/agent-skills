@@ -12,19 +12,25 @@ Load `grilling` and `domain-modeling` using the host's skill mechanism. Use `gri
 
 - **First review:** Once the problem can be stated in observable terms and a candidate approach has emerged, review before fleshing out the design. Do not wait for an empty frontier or a complete spec.
 - **During rounds:** Review again when the goal, MVP boundary, approach, or acceptance criteria materially change. After every two completed rounds, explicitly compare the current draft with the last reviewed one; do not dispatch a reviewer on the round count alone.
-- **Before closing:** Once the frontier is empty, check that the final handoff is covered by the latest review. Run a review if none has happened or if a material change is still unreviewed. Do not rerun it on an unchanged design.
 
 ## How to review
 
-1. Draft a short handoff with the user's goal, candidate approach, agreed decisions, exclusions, and observable acceptance criteria so far. Distinguish open questions from decisions. Give a fresh-context sub-agent the original user request, relevant user clarifications, the draft handoff, and any relevant facts already checked. Include the user's own wording, not just your summary, and omit secrets and unrelated private data.
-2. Assign the sub-agent the role of **skeptical reviewer**. The job is to stress-test the proposal, not rubber-stamp it or redesign it:
-   - **Are we solving the right problem?** Compare the design with the user's original goal. Look for lost requirements, a first example mistaken for the whole use case, or a broken implementation that could still pass the acceptance criteria.
-   - **Do we need this much solution?** Compare it with doing nothing, using an existing tool directly, or making a smaller change. Ask which requirement justifies each extra layer or mechanism.
-   - **What new problems does this introduce?** Look for existing behavior it removes, new failure modes, and concrete costs to users or maintainers. Describe who is affected and under what scenario.
+Give a fresh-context sub-agent the user's original wording and relevant clarifications, the current proposal, agreed decisions, open questions, exclusions, acceptance criteria, and verified facts. Omit secrets and unrelated private data.
+Ask the **skeptical reviewer** to stress-test the proposal, not redesign it:
 
-   Return at most three material findings, each with a short quote or reference, a concrete scenario, and a question or acceptance check that would resolve it. Do not invent objections to fill the list. If there are no material findings, say so.
-3. Surface material findings before moving on. Reopen only the affected decisions and update the handoff and any affected docs. Do not silently expand scope. If there are no findings, continue with the normal frontier or, if it is empty, ask for final confirmation without adding a review round. If no fresh-context reviewer is available, say the independent check did not run and ask whether to proceed without it; do not present a self-check as independent review.
+- **Right problem?** Could the plan pass acceptance and still miss the user's goal?
+- **Simpler option?** Could doing nothing, using an existing tool directly, or making a smaller change meet the goal? What requirement justifies each extra layer?
+- **New problems?** What useful behavior would be lost, what could fail, and who would be affected?
 
-Example: the draft tests one credential name in Personal and Work, but the stated goal is a store for named secrets. A one-slot-per-profile implementation passes the draft tests. Ask whether two names must coexist in one profile. If yes, add a check that storing and rotating either synthetic value leaves the other retrievable by name. This does not require adding a second real client.
+The reviewer may check a specific claim against official online docs for the relevant version, local `--help`, or a minimal test with synthetic data. Distinguish documented, observed, and unverified behavior. Check what the existing tool can do directly before recommending a wrapper.
 
-Close only after the user confirms the shared understanding. Confirmation of the design does not authorize implementation.
+Report up to three material findings at a time, each with evidence, a concrete scenario, and a question or acceptance check. Say if more remain. Let the user accept, reject, or defer each finding before closing; change only the decisions and docs affected by findings the user accepts.
+
+## Examples
+
+- **Existing tool:** The proposal uses fnox as a low-level Keychain driver and builds a secret manager around it, even though fnox is itself a secret manager. Before designing the wrapper, check whether fnox can store two named secrets in one profile and pass only the selected one. If it can, what requirement still needs the wrapper?
+- **New problem:** A plan retries notification delivery after a timeout. If the service accepted the first send but its response was lost, does retrying send the user a duplicate?
+
+## Close
+
+When the frontier is empty and the user has addressed all material findings, reuse the latest review or explicit user waiver if it covers the current design. Otherwise, run a review or, if no reviewer is available, disclose that and ask for a waiver for this version only. A material change invalidates both prior reviews and waivers. Close after the user confirms the design; confirmation is not permission to implement.

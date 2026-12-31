@@ -20,6 +20,7 @@ class Controller(unittest.TestCase):
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         self.fixture = fixture
+        fixture.env["FIXTURE_PREVIOUS_REVIEW"] = str(fixture.repo.parent / "previous-review.json")
         self.cli = fixture.cli.with_name("controller.py")
         self.host = self.cli.with_name("fixture_acp.py")
         self.observer_bin = fixture.repo.parent / "observer-bin"
@@ -622,13 +623,248 @@ class Controller(unittest.TestCase):
         self.assert_refused_report("permission", "requested permission")
 
     def test_stale_report_rejected(self):
-        self.assert_refused_report("stale", "Stale or unauthorized")
+        self.assert_refused_report("stale", "use the token from the current assignment")
 
     def test_malformed_report_rejected(self):
-        self.assert_refused_report("malformed", "Expecting value")
+        self.assert_refused_report("malformed", "Assignment ended without an accepted structured result")
+        status = self.observe("status", "--json")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(json.loads(status.stdout)["last_progress"]["failure"], {
+            "kind": "invalid-report", "method": "session/prompt",
+        })
+
+    def test_missing_structured_review_retries_only_the_failed_axis_and_completes(self):
+        plan = self.plan("invalid-review-once")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "completed")
+        self.assertEqual(result["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
+        ticket_dispatches = [event for event in result["events"]
+                             if event["event"] == "dispatch" and event["ticket"] == 1]
+        self.assertEqual([(event["role"], event["operation"]) for event in ticket_dispatches], [
+            ("worker", "work"), ("standards", "review"), ("spec", "review"),
+            ("spec", "review"), ("worker", "commit"),
+        ])
+        self.assertEqual(len({event["assignment"] for event in ticket_dispatches}), 5)
+        self.assertFalse(any(event["event"] == "review" and event["round"] != 0
+                             for event in result["events"]))
+
+    def test_repeated_missing_structured_review_interrupts_without_authorizing_commit(self):
+        plan = self.plan("invalid-review-always")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["prompts"], 4)
+        self.assertEqual(result["active"]["state"], "reviewing")
+        self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
+        self.assertEqual(set(result["active"]["review_batch"]["reports"]), {"standards"})
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        self.assertIn("spec review for 1: Assignment ended without an accepted structured result", result["reason"])
+        retries = [event for event in result["events"] if event["event"] == "result_retry"]
+        self.assertEqual([(event["ticket"], event["role"]) for event in retries], [(1, "spec")])
+        resumed = self.call("resume")
+        self.assertEqual(resumed["phase"], "interrupted")
+        self.assertEqual(resumed["prompts"], result["prompts"])
+        self.assertIn("structured result retry already exhausted", resumed["reason"])
+
+    def test_reviewer_corrects_rejected_tool_arguments_in_the_same_turn(self):
+        plan = self.plan("review-tool-correction")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "completed")
+        self.assertEqual(result["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
+        ticket_spec = [event for event in result["events"] if event["event"] == "dispatch"
+                       and event["ticket"] == 1 and event["role"] == "spec"]
+        self.assertEqual(len(ticket_spec), 1)
+        self.assertFalse(any(event["event"] == "result_retry" for event in result["events"]))
+
+    def test_structured_run_all_roles_without_assistant_text(self):
+        self.fixture.issue(2, body="Blocked by: #1")
+        plan = self.plan("structured-full", issues=(1, 2))
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "completed")
+        self.assertEqual(result["metrics"]["assistant_message_chunks"], 0)
+        dispatches = [event for event in result["events"] if event["event"] == "dispatch"]
+        self.assertEqual({event["role"] for event in dispatches}, set(self.models))
+        self.assertEqual({event["operation"] for event in dispatches}, {"work", "advise", "review", "commit"})
+        first_worker = [event for event in dispatches if event["ticket"] == 1 and event["role"] == "worker"]
+        self.assertEqual(len({event["session"] for event in first_worker}), 1)
+        self.assertGreater(len(first_worker), 2)
+        self.assertEqual(result["order"], [1, 2])
+        self.assertEqual(result["tasks"]["1"]["fixes"], 1)
+        self.assertEqual(result["final"]["fixes"], 1)
+        self.assertEqual(self.fixture.git("rev-list", "--count", "HEAD"), "4")
+
+    def test_lost_work_result_requests_only_a_report_and_preserves_implementation(self):
+        plan = self.plan("work-result-lost")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "completed")
+        dispatches = [event for event in result["events"] if event["event"] == "dispatch"
+                      and event["ticket"] == 1 and event["operation"] == "work"]
+        self.assertEqual([event["report_only"] for event in dispatches], [False, True])
+        self.assertEqual(len({event["session"] for event in dispatches}), 1)
+        self.assertEqual(result["tasks"]["1"]["attempts"], 1)
+        self.assertEqual((self.fixture.repo / "ticket-1").read_text(), "initial")
+
+    def test_report_retry_cannot_exceed_approved_prompt_cap(self):
+        plan = self.plan("work-result-never", prompts=1)
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["prompts"], 1)
+        self.assertEqual(result["active"]["pending_work_result"], self.fixture.git("write-tree"))
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+
+    def test_commit_is_reconciled_when_its_structured_result_is_lost(self):
+        plan = self.plan("commit-result-lost")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "completed")
+        self.assertEqual(self.fixture.git("rev-list", "--count", "HEAD"), "2")
+        self.assertEqual(result["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
+        reconciled = [event for event in result["events"] if event["event"] == "integration_recovered"]
+        self.assertEqual(len(reconciled), 1)
+        self.assertEqual(sum(event["event"] == "dispatch" and event["operation"] == "commit"
+                             for event in result["events"]), 1)
+
+    def test_missing_commit_result_with_unchanged_head_requires_reconciliation(self):
+        plan = self.plan("unapplied-commit")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["active"]["state"], "authorized")
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        refused = self.call("resume", expected=False)
+        self.assertIn("inspect hooks and side effects", refused["error"])
+        self.assertEqual(self.call("status")["metrics"]["prompts"], result["prompts"])
+
+    def test_in_progress_git_operation_prevents_a_report_retry(self):
+        plan = self.plan("git-operation-report-lost")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("Git operation in progress", result["reason"])
+        self.assertEqual(result["prompts"], 1)
+        self.assertEqual((self.fixture.repo / "ticket-1").read_text(), "initial")
+
+    def test_in_progress_git_operation_in_review_copy_prevents_retry(self):
+        plan = self.plan("readonly-git-operation")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("Git operation in progress", result["reason"])
+        self.assertEqual(result["prompts"], 3)
+        self.assertEqual(set(result["active"]["review_batch"]["reports"]), {"standards"})
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+
+    def test_checked_correction_after_rejected_work_requires_only_a_new_report(self):
+        check = {"argv": [sys.executable, "-c", "from pathlib import Path; "
+                         "raise SystemExit(Path('ticket-1').read_text() != 'corrected')"],
+                 "label": "required content"}
+        plan = self.plan(checks=[check])
+        rejected = self.call("approve", digest=plan["digest"])
+        self.assertEqual(rejected["phase"], "interrupted")
+        self.assertIn("Checks must pass", rejected["reason"])
+        (self.fixture.repo / "ticket-1").write_text("corrected")
+        self.fixture.git("add", "ticket-1")
+        self.call("resume", expected=False)
+        recovered = self.call("resume", preserve_work=True)
+        self.assertEqual(recovered["phase"], "completed")
+        work = [event for event in recovered["events"] if event["event"] == "dispatch"
+                and event["ticket"] == 1 and event["operation"] == "work"]
+        self.assertEqual([event["report_only"] for event in work], [False, True])
+        self.assertEqual((self.fixture.repo / "ticket-1").read_text(), "corrected")
+
+    def test_outcome_rejected_by_git_can_be_corrected_without_replaying_work(self):
+        plan = self.plan("wrong-work-outcome")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("Confirm existing behavior or stage work", result["reason"])
+        self.assertNotIn("received_work", result["active"])
+        recovered = self.call("resume")
+        self.assertEqual(recovered["phase"], "completed")
+        self.assertEqual(recovered["tasks"]["1"]["state"], "satisfied")
+        work = [event for event in recovered["events"] if event["event"] == "dispatch"
+                and event["ticket"] == 1 and event["operation"] == "work"]
+        self.assertEqual([event["report_only"] for event in work], [False, True])
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+
+    def test_structured_human_decision_round_trip(self):
+        plan = self.plan("human-decision")
+        paused = self.call("approve", digest=plan["digest"])
+        self.assertEqual(paused["phase"], "paused")
+        self.assertEqual(paused["exception"]["alternatives"], ["first", "second"])
+        finished = self.call("resume", decision="first")
+        self.assertEqual(finished["phase"], "completed")
+        self.assertEqual(finished["decisions"][-1]["choice"], "first")
+
+    def test_missing_tool_is_reported_without_spending_a_prompt(self):
+        plan = self.plan("mcp-unavailable", timeout_seconds=2)
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["prompts"], 0)
+        self.assertIn("submit_result MCP did not list", result["reason"])
+
+    def test_tool_crash_preserves_state_without_an_automatic_retry(self):
+        plan = self.plan("mcp-crash")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["prompts"], 1)
+        self.assertIn("submit_result MCP was unavailable", result["reason"])
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        self.assertEqual((self.fixture.repo / "ticket-1").read_text(), "initial")
+        recovered = self.call("resume")
+        self.assertEqual(recovered["phase"], "completed")
+        work = [event for event in recovered["events"] if event["event"] == "dispatch"
+                and event["ticket"] == 1 and event["operation"] == "work"]
+        self.assertEqual([event["report_only"] for event in work], [False, True])
+
+    def test_invalid_acp_envelope_is_reported_as_an_interruption(self):
+        plan = self.plan("invalid-acp-envelope")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertEqual(result["reason"], "Malformed ACP envelope during session/prompt")
+        self.assertEqual(result["prompts"], 1)
+        self.assertEqual(result["children"], [])
+        status = self.observe("status", "--json")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(json.loads(status.stdout)["last_progress"]["failure"], {
+            "kind": "invalid-message", "method": "session/prompt",
+        })
+
+    def test_quota_during_spec_review_preserves_work_without_retry(self):
+        self.fixture.issue(2)
+        plan = self.plan("quota-during-review", issues=(1, 2))
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("resume explicitly", result["reason"])
+        self.assertNotIn("synthetic-secret-provider-detail", json.dumps(result))
+        self.assertEqual(result["prompts"], 3)
+        self.assertEqual(result["children"], [])
+        self.assertFalse(result["uncertain_stop"])
+        self.assertEqual(result["tasks"]["2"]["state"], "pending")
+        self.assertEqual(result["active"]["state"], "reviewing")
+        self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
+        self.assertEqual(set(result["active"]["review_batch"]["reports"]), {"standards"})
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        status = self.observe("status", "--json")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(json.loads(status.stdout)["last_progress"]["failure"], {
+            "kind": "rpc-error", "method": "session/prompt", "code": -32602,
+            "provider_code": "subscription_sharing_usage_limit_exceeded",
+        })
+        self.assertNotIn("synthetic-secret-provider-detail", status.stdout)
+        text = self.observe("status")
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn("Restore subscription capacity before resuming.", text.stdout)
+
+    def test_unknown_host_error_keeps_safe_diagnostics(self):
+        plan = self.plan("unknown-host-error")
+        result = self.call("approve", digest=plan["digest"])
+        self.assertEqual(result["phase"], "interrupted")
+        self.assertIn("session/prompt", result["reason"])
+        self.assertIn("-32603", result["reason"])
+        self.assertNotIn("synthetic-secret-provider-detail", json.dumps(result))
+        status = self.observe("status", "--json")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(json.loads(status.stdout)["last_progress"]["failure"], {
+            "kind": "rpc-error", "method": "session/prompt", "code": -32603,
+        })
 
     def test_out_of_phase_commit_report_rejected(self):
-        self.assert_refused_report("out-of-phase", "Out-of-phase assignment report")
+        self.assert_refused_report("out-of-phase", "outcome: choose")
 
     def test_array_review_evidence_interrupts_without_authorizing_commit(self):
         plan = self.plan("review-arrays")
@@ -637,25 +873,25 @@ class Controller(unittest.TestCase):
         self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
         self.assertEqual(result["active"]["state"], "reviewing")
         self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
-        self.assertIn("Standards review for ticket #1", result["reason"])
-        self.assertIn("tests must be a nonempty string", result["reason"])
-        self.assertIn("checks must be a nonempty string", result["reason"])
+        self.assertIn("standards review for 1", result["reason"])
+        self.assertIn("tests: must be a nonempty string", result["reason"])
+        self.assertIn("checks: must be a nonempty string", result["reason"])
         self.assertEqual([event["operation"] for event in result["events"]
-                          if event["event"] == "dispatch"], ["work", "review"])
+                          if event["event"] == "dispatch"], ["work", "review", "review"])
 
     def test_missing_review_evidence_interrupts(self):
-        self.assert_refused_report("review-missing", "evidence must be a nonempty string")
+        self.assert_refused_report("review-missing", "evidence: required")
 
     def test_blank_review_evidence_interrupts(self):
-        self.assert_refused_report("review-blank", "tests must be a nonempty string")
+        self.assert_refused_report("review-blank", "tests: must be a nonempty string")
 
     def test_malformed_final_review_evidence_does_not_verify_integration(self):
         plan = self.plan("final-review-malformed")
         result = self.call("approve", digest=plan["digest"])
         self.assertEqual(result["phase"], "interrupted")
-        self.assertIn("Spec review for final integration", result["reason"])
-        self.assertIn("checks must be a nonempty string", result["reason"])
-        self.assertIn("required must be an array of nonempty strings", result["reason"])
+        self.assertIn("final_spec review for final", result["reason"])
+        self.assertIn("checks: must be a nonempty string", result["reason"])
+        self.assertIn("required: expected an array of nonempty strings", result["reason"])
         self.assertNotIn("final", result)
         self.assertEqual(result["tasks"]["1"]["commit"], self.fixture.git("rev-parse", "HEAD"))
         self.assertEqual(result["active"]["state"], "reviewing")
@@ -738,6 +974,9 @@ class Controller(unittest.TestCase):
         self.assertEqual(result["active"]["state"], "authorized")
         self.assertEqual(result["active"]["tree"], self.fixture.git("write-tree"))
         self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        refused = self.call("resume", expected=False)
+        self.assertIn("inspect hooks and side effects", refused["error"])
+        self.assertEqual(self.call("status")["metrics"]["prompts"], result["prompts"])
 
     def test_worker_blocker_with_unfinished_edits_preserves_the_reason_and_work(self):
         plan = self.plan("blocked-dirty")
@@ -764,8 +1003,8 @@ class Controller(unittest.TestCase):
         self.assertEqual(result["active"]["state"], "exhausted")
         self.call("resume", expected=False)
 
-    def run_held(self):
-        plan = self.plan("hold")
+    def run_held(self, scenario="hold"):
+        plan = self.plan(scenario)
         f = self.fixture
         process = subprocess.Popen(
             [sys.executable, "-B", str(self.cli), "approve", f.branch],
@@ -777,11 +1016,42 @@ class Controller(unittest.TestCase):
         process.stdin.close()
         process.stdin = None
         deadline = time.monotonic() + 10
-        while not (f.repo / "pending").exists():
+        while True:
+            if scenario == "hold" and (f.repo / "pending").exists():
+                break
+            if scenario == "hold-submission" and (f.repo / "ticket-1").exists():
+                status = self.call("status")
+                if (status["metrics"]["tools"] or 0) >= 2:
+                    break
             self.assertIsNone(process.poll())
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.05)
         return process
+
+    def test_pause_revokes_submitted_result_and_resume_only_requests_its_report(self):
+        process = self.run_held("hold-submission")
+        self.call("pause")
+        stdout, _ = process.communicate(timeout=10)
+        paused = json.loads(stdout)
+        self.assertEqual(paused["phase"], "paused")
+        self.assertNotIn("received_work", paused["active"])
+        result = self.call("resume")
+        self.assertEqual(result["phase"], "completed")
+        work = [event for event in result["events"] if event["event"] == "dispatch"
+                and event["ticket"] == 1 and event["operation"] == "work"]
+        self.assertEqual([event["report_only"] for event in work], [False, True])
+        self.assertEqual(self.fixture.git("rev-list", "--count", "HEAD"), "2")
+
+    def test_cancel_revokes_submitted_result_without_authorizing_progress(self):
+        process = self.run_held("hold-submission")
+        self.call("cancel")
+        stdout, _ = process.communicate(timeout=10)
+        cancelled = json.loads(stdout)
+        self.assertEqual(cancelled["phase"], "cancelled")
+        self.assertNotIn("received_work", cancelled["active"])
+        self.assertEqual(cancelled["prompts"], 1)
+        self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.fixture.base)
+        self.call("resume", expected=False)
 
     @staticmethod
     def close_process(process):
@@ -806,12 +1076,13 @@ class Controller(unittest.TestCase):
         stdout, _ = process.communicate(timeout=10)
         self.assertEqual(json.loads(stdout)["phase"], "paused")
         self.call("resume", expected=False)
+        self.fixture.git("add", "pending")
         result = self.call("resume", preserve_work=True)
         self.assertEqual(result["phase"], "completed")
         self.assertNotIn("reason", result)
         stops = [e for e in result["events"] if e["event"] == "controller_stopped"]
         self.assertEqual(stops[0]["reason"], "pause requested")
-        self.assertEqual(result["tasks"]["1"]["attempts"], 2)
+        self.assertEqual(result["tasks"]["1"]["attempts"], 1)
         self.assertEqual(self.fixture.git("rev-list", "--count", "HEAD"), "2")
         self.assertEqual((self.fixture.repo / "pending").read_text(), "preserve")
 

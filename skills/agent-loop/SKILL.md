@@ -32,6 +32,10 @@ Run approval does not authorize a model-based evaluation, including a pilot that
 
 ## Coordinate
 
-The Controller dispatches Workers and reviewers, enforces limits and records evidence. Do not mediate routine transitions or dispatch agents yourself. Stay silent until completion unless the developer asks for status or a blocker requires intervention. If the shell returns without a confirmed outcome, inspect `status` before taking any action. Never repeat `approve` for an active Run. Report a blocker once with the exact decision needed. Reconcile preserved edits and Git before an explicit resume. Keep pending stop requests distinct from acknowledged stops. Use the user's language for exceptions, interruptions and completion.
+The Controller receives every agent result through the assignment-scoped `submit_result` tool. Treat chat text as informational. A rejected tool submission can be corrected within the same turn; a bounded report-only retry is a routine Controller transition within the approved prompt cap.
+
+The Controller dispatches Workers and reviewers, enforces limits and records evidence. Do not mediate routine transitions or dispatch agents yourself. Stay silent during routine execution unless the developer asks for status. Keep the `approve` or `resume` command's result observable in this conversation. Treat an agent failure that interrupts the Run, a Controller error, or a shell exit without a confirmed outcome as a blocker to report in this chat as soon as the command returns. If the outcome is unconfirmed, check `status` once before reporting. Include the ticket and operation when known, the safe error summary and code, what work was preserved and the next action. If the cause is unknown, say what failed and what evidence is missing. Do not paste raw host payloads or stack traces, and do not wait for the developer to request status.
+
+Never repeat `approve` for an active Run. Reconcile preserved edits and Git before an explicit resume. Keep pending stop requests distinct from acknowledged stops. Use the user's language for exceptions, interruptions and completion.
 
 Report Completed, Partial or Needs Attention, including base and head, ticket outcomes, verification and reviews, decisions and pending work. Report cancellation separately. Do not initiate design, triage, publication or cleanup.

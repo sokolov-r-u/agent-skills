@@ -1,15 +1,47 @@
 """Small ACP v1 stdio adapter for the Controller."""
+from contextlib import contextmanager
 import hashlib
 import json
 import math
 import os
+import re
 import select
 import selectors
 import signal
 import subprocess
+import tempfile
 import time
 
+from result_contract import Receipt
+from result_submission import Channel
 from tracker import require
+
+
+SUBSCRIPTION_LIMIT = "subscription_sharing_usage_limit_exceeded"
+
+
+class ACPFailure(ValueError):
+    def __init__(self, reason, method, kind, **metadata):
+        super().__init__(reason)
+        self.details = dict(method=method, kind=kind, **metadata)
+
+
+def request_error(method, error):
+    reason = f"ACP request failed during {method}"
+    details = {}
+    if not isinstance(error, dict):
+        return ACPFailure(reason, method, "rpc-error")
+    code = error.get("code")
+    if type(code) is int and -(2**31) <= code < 2**31:
+        details["code"] = code
+        reason += f" (JSON-RPC error {code})"
+    # Match the known provider identifier without recording host messages or data.
+    payload = json.dumps([error.get("message"), error.get("data")])
+    if re.search(rf"\b{SUBSCRIPTION_LIMIT}\b", payload):
+        details["provider_code"] = SUBSCRIPTION_LIMIT
+        reason += (f": Model provider subscription usage limit reached ({SUBSCRIPTION_LIMIT}). "
+                   "Restore the model provider's capacity, then resume explicitly.")
+    return ACPFailure(reason, method, "rpc-error", **details)
 
 
 class Interrupted(ValueError):
@@ -21,10 +53,16 @@ class Interrupted(ValueError):
 
 class ACP:
     def __init__(self, argv, cwd, tick, event, timeout):
-        self.process = subprocess.Popen(
-            argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, start_new_session=True,
-        )
+        self.submission_dir = tempfile.TemporaryDirectory(prefix="agent-loop-result-")
+        self.submission = Channel(self.submission_dir.name)
+        try:
+            self.process = subprocess.Popen(
+                argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, start_new_session=True,
+            )
+        except BaseException:
+            self.submission_dir.cleanup()
+            raise
         self.poller = selectors.DefaultSelector()
         self.poller.register(self.process.stdout, selectors.EVENT_READ)
         os.set_blocking(self.process.stdin.fileno(), False)
@@ -51,13 +89,12 @@ class ACP:
                 except BlockingIOError:
                     continue
 
-    def request(self, method, params, session=None):
+    def request(self, method, params, session=None, *, cancel_assignment=None):
         self.request_id += 1
         deadline = time.monotonic() + self.timeout
         self.send(deadline, watch_stop=True, prompt=session is not None, id=self.request_id,
                   method=method, params=params)
         interruption = None
-        chunks = []
         denied = False
         while time.monotonic() < deadline:
             action = self.tick()
@@ -65,20 +102,26 @@ class ACP:
                 if session is None:
                     raise Interrupted(action, True)
                 interruption = action
+                if cancel_assignment is not None:
+                    cancel_assignment()
                 deadline = min(deadline, time.monotonic() + 2)
                 self.send(deadline, method="session/cancel", params={"sessionId": session})
             if b"\n" not in self.buffer:
                 if not self.poller.select(0.1):
                     continue
                 batch = os.read(self.process.stdout.fileno(), 65536)
-                require(batch, "ACP disconnected")
+                if not batch:
+                    raise ACPFailure(f"ACP disconnected during {method}", method, "disconnected")
                 self.buffer += batch
                 require(len(self.buffer) < 2_000_000, "ACP record exceeds limit")
                 continue
             line, self.buffer = self.buffer.split(b"\n", 1)
-            message = json.loads(line)
-            require(isinstance(message, dict) and message.get("jsonrpc") == "2.0",
-                    "Malformed ACP envelope")
+            try:
+                message = json.loads(line)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                raise ACPFailure(f"Invalid ACP message during {method}", method, "invalid-message") from None
+            if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                raise ACPFailure(f"Malformed ACP envelope during {method}", method, "invalid-message")
             if "method" in message and "id" in message:
                 if message["method"] == "session/request_permission":
                     denied = True
@@ -93,29 +136,24 @@ class ACP:
                 if session is not None and params.get("sessionId") == session:
                     update = params.get("update")
                     require(isinstance(update, dict), "Malformed ACP session update")
-                    self.update(update, chunks)
+                    self.update(update)
                 continue
             require(message.get("id") == self.request_id, "Unexpected ACP reply")
             if interruption:
                 raise Interrupted(interruption, message.get("result", {}).get("stopReason") == "cancelled")
             require(not denied, "ACP requested permission outside the approved profile")
-            require("error" not in message and isinstance(message.get("result"), dict),
-                    "ACP request failed")
-            return message["result"], "".join(chunks)
+            if "error" in message:
+                raise request_error(method, message["error"])
+            require(isinstance(message.get("result"), dict), f"Invalid ACP result during {method}")
+            return message["result"]
         if interruption:
             raise Interrupted(interruption, False)
-        raise ValueError(f"ACP timed out during {method}")
+        raise ACPFailure(f"ACP timed out during {method}", method, "timeout")
 
-    def update(self, update, chunks):
+    def update(self, update):
         kind = update.get("sessionUpdate")
         if kind == "agent_message_chunk":
-            content = update.get("content", {})
-            if isinstance(content, dict) and content.get("type") == "text":
-                body = content.get("text")
-                require(isinstance(body, str), "Malformed ACP assistant output")
-                chunks.append(body)
-                require(sum(map(len, chunks)) < 1_000_000, "ACP assignment report too large")
-                self.event("assistant_chunk")
+            self.event("assistant_chunk")
         elif kind == "config_option_update" and self.selection:
             require(self.options(update.get("configOptions")) == self.selection,
                     "ACP changed the approved model or effort during a prompt")
@@ -149,7 +187,7 @@ class ACP:
                 self.event("usage", provenance="ACP session/update cumulative counters", **counters)
 
     def open(self, cwd, model, effort, fixture=False):
-        initialized, _ = self.request("initialize", {
+        initialized = self.request("initialize", {
             "protocolVersion": 1, "clientCapabilities": {},
         })
         require(initialized.get("protocolVersion") == 1, "Unsupported ACP protocol")
@@ -157,7 +195,7 @@ class ACP:
             info = initialized.get("agentInfo")
             require(isinstance(info, dict) and info.get("name") == "agent-loop-test-fixture",
                     "Host did not identify itself as the offline ACP fixture")
-        created, _ = self.request("session/new", {"cwd": str(cwd), "mcpServers": []})
+        created = self.request("session/new", {"cwd": str(cwd), "mcpServers": [self.submission.config()]})
         session = created["sessionId"]
         require(isinstance(session, str) and session, "Invalid ACP session")
         config = created.get("configOptions", [])
@@ -166,7 +204,7 @@ class ACP:
             option = next((o for o in config if o.get("category") == category), {})
             require(option.get("type") == "select", f"ACP cannot verify approved {category}")
             if option.get("currentValue") != value:
-                configured, _ = self.request("session/set_config_option", {
+                configured = self.request("session/set_config_option", {
                     "sessionId": session, "configId": option["id"], "value": value,
                 })
                 config = configured["configOptions"]
@@ -183,12 +221,33 @@ class ACP:
         require(len(options) == len({item["category"] for item in options}), "Ambiguous ACP configuration")
         return {item["category"]: item.get("currentValue") for item in options}
 
-    def prompt(self, session, payload):
-        response, output = self.request("session/prompt", {
+    @contextmanager
+    def assignment(self, operation, outcomes, token):
+        self.submission.bind(operation, outcomes, token)
+        try:
+            deadline = time.monotonic() + min(5, self.timeout)
+            while time.monotonic() < deadline:
+                action = self.tick()
+                if action:
+                    raise Interrupted(action, True)
+                with self.submission.locked() as state:
+                    if state.get("connected") and state.get("listed_token") == token:
+                        break
+                time.sleep(0.05)
+            else:
+                raise ACPFailure("submit_result MCP did not list the current assignment schema",
+                                 "session/prompt", "submission-unavailable")
+            yield
+        finally:
+            self.submission.revoke(token)
+
+    def prompt(self, session, payload, token):
+        response = self.request("session/prompt", {
             "sessionId": session, "prompt": [{"type": "text", "text": json.dumps(payload)}],
-        }, session=session)
+        }, session=session, cancel_assignment=lambda: self.submission.revoke(token))
         require(response.get("stopReason") == "end_turn", "ACP turn did not finish normally")
-        return json.loads(output)
+        state = self.submission.revoke(token)
+        return Receipt(state.get("result"), state.get("errors", []), state.get("connected") is not None)
 
     def close(self):
         self.process.poll()
@@ -208,6 +267,7 @@ class ACP:
         except BrokenPipeError:
             pass
         self.process.stdout.close()
+        self.submission_dir.cleanup()
         return group_stopped(self.process.pid)
 
 

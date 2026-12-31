@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+from acp import SUBSCRIPTION_LIMIT
 from tracker import command, require
 
 
@@ -30,7 +31,7 @@ ROLES = {"worker", "advisor", "standards", "spec", "integration", "final_standar
 EVENTS = {
     "planned", "approved", "controller_started", "assignment_started", "session", "dispatch",
     "assistant_chunk", "tool", "context", "usage", "permission_denied", "result", "check",
-    "review_axis", "review", "decision", "verification", "blocked", "integration",
+    "review_axis", "review_report_retry", "result_retry", "review", "decision", "verification", "blocked", "integration",
     "integration_recovered", "resumed", "controller_stopped",
 }
 OUTCOMES = PHASES | {
@@ -283,6 +284,7 @@ def event_summary(event):
         "state": choice(event.get("state"), TASK_STATES),
         "axis": choice(event.get("axis"), {"standards", "spec"}),
         "passed": event["passed"] if type(event.get("passed")) is bool else None,
+        "report_only": event["report_only"] if type(event.get("report_only")) is bool else None,
         "status": choice(event.get("status"), {"pending", "in_progress", "completed", "failed"}),
         "required": integer(event.get("required")),
     }
@@ -293,6 +295,24 @@ def event_summary(event):
         summary["observed"] = assignment_selection(event.get("observed"), "ACP session configuration")
     elif fields["event"] == "context":
         summary["context"] = context_measurement(event)
+    elif fields["event"] == "controller_stopped":
+        failure = object_or_empty(event.get("failure"))
+        kind = choice(failure.get("kind"), {
+            "rpc-error", "disconnected", "timeout", "invalid-message", "invalid-report", "submission-unavailable",
+            "unexpected-controller-error",
+        })
+        if kind:
+            summary["failure"] = {"kind": kind}
+            method = choice(failure.get("method"), {
+                "initialize", "session/new", "session/set_config_option", "session/prompt",
+            })
+            if method:
+                summary["failure"]["method"] = method
+            code = failure.get("code")
+            if type(code) is int and -(2**31) <= code < 2**31:
+                summary["failure"]["code"] = code
+            if failure.get("provider_code") == SUBSCRIPTION_LIMIT:
+                summary["failure"]["provider_code"] = SUBSCRIPTION_LIMIT
     return summary
 
 
@@ -374,7 +394,7 @@ def event_line(event):
     details = " ".join(
         f"{key}={measured(event[key])}" for key in (
             "ticket", "role", "operation", "axis", "outcome", "state", "status", "passed", "required",
-            "requested", "observed", "context",
+            "requested", "observed", "context", "failure", "report_only",
         ) if key in event
     )
     return f'#{event.get("sequence", "?")} {time_label}  {event.get("event", "unknown")} {details}'.rstrip()
@@ -411,6 +431,9 @@ def status_text(result):
         lines.append("Ticket data incomplete")
     if result["decision_required"]:
         lines.append("Developer decision required")
+    failure = (result["last_progress"] or {}).get("failure", {})
+    if failure.get("provider_code") == SUBSCRIPTION_LIMIT:
+        lines.append("Model provider subscription usage limit reached. Restore subscription capacity before resuming.")
     if result.get("control"):
         lines.append(f'Control: {result["control"]}')
     if result["recorded_child_groups"]:

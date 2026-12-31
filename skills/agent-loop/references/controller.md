@@ -40,6 +40,10 @@ The example below is for offline tests only. For real work omit `fixture_acp` en
 
 Record the Coordinator's actual model and effort in the approval presented to the developer. The Controller does not dispatch the Coordinator. Set `local_dependencies` only when project policy allows it. Supply the actual test commands for the approved scope; the example covers whitespace only. Set per-ticket and final fix, attempt, consultation, question and failure limits when the defaults from the bootstrap would not suffice.
 
+All roles use the session-local stdio MCP tool `submit_result`. The Controller publishes the schema for the assignment's operation and allowed outcomes and revokes its one-use token when the turn ends or is cancelled. A rejected submission returns safe field errors to the agent for correction in the same turn. Text messages do not drive Controller transitions.
+
+The prompt cap includes one automatic missing-result retry per operation and assignment scope when recovery is safe. For review it retries only the unfinished axis; for work it requests the missing report on the unchanged staged tree. This does not consume an implementation correction round. The Controller verifies Git before advancing and can reconcile an authorized commit that exists even if its acknowledgement was lost. It stops before replaying ambiguous edits, when the tool is unavailable, or when the retry or prompt budget is exhausted. Provider quota failures do not use this retry.
+
 Before approval, tell the developer that closing the tab or application may leave work running and consuming the approved budget. Show the Run ID, branch and terminal control commands. Closing an observer issues no request. The controller does not attach to tab lifetime.
 
 ## Local OpenCode
@@ -48,7 +52,7 @@ Run directly in the clean project checkout or a linked worktree at the approved 
 
 The Controller resolves `opencode` on PATH during planning and binds its absolute path and `acp` argument to the plan digest. Confirm `host_mode` is `opencode` and inspect `command` before approval. Set a positive `limits.prompts` cap. Planning does not start agents. The host must confirm the assigned model and effort before each session's first prompt.
 
-Use the installed OpenCode with the current environment, provider access and permissions. There is no additional process isolation. Review access to files, credentials, network and tools before approving. The Controller declines interactive ACP permission requests; tools already permitted by the host may execute without a request. Never push, create a PR or modify the tracker as part of a Run. Publication requires a separate user request.
+Use the installed OpenCode with the current environment, provider access and permissions. The local `submit_result` tool only accepts the current assignment's result. It needs no external service or additional credentials. There is no additional process isolation. Review access to files, credentials, network and tools before approving. The Controller declines interactive ACP permission requests; tools already permitted by the host may execute without a request. Never push, create a PR or modify the tracker as part of a Run. Publication requires a separate user request.
 
 For new Runs omit legacy `verification_acp`. Never reuse approval from a different execution environment. Keep existing Runs on their pinned installation.
 
@@ -62,6 +66,12 @@ A pending control request is not a stop acknowledgement. Check status and inspec
 | `pause` | `{}`. Requests a stop while running. Wait for status to confirm `paused`. |
 | `resume` | `{}`. Explicitly resumes a paused or interrupted Run. When necessary, supply `preserve_work: true` after inspecting dirty edits, `confirm_stopped: true` after verifying old children stopped, and a `decision` for a pending question. |
 | `cancel` | `{}`. Requests a stop while running or cancels an already confirmed paused Run. Preserves edits, branch and local history. |
+
+If an interrupted work turn has no accepted result, reconcile any unfinished Git operation and stage the intended changes before resuming; the Controller requests the missing report, not a repeat implementation. After a failed check, stage the corrected tree and pass `preserve_work: true`. If a commit attempt is unverified and `HEAD` is unchanged, including when the agent reports a blocker, inspect any hook or other side effects before passing `confirm_commit_not_applied: true`. An existing valid commit never needs this confirmation.
+
+If OpenCode relays `subscription_sharing_usage_limit_exceeded` through ACP, the Controller records the model provider's quota failure and stops without retrying. Restore the provider's subscription capacity before explicitly resuming. For other host errors, use the failed ACP method, any recorded JSON-RPC code and the stop timestamp to correlate with the local OpenCode log. Checkpoints do not store raw host error payloads.
+
+On an unexpected stop, `approve` and `resume` return the saved outcome or a structured error when possible. A process killed before it can reply may return neither. The Run Coordinator reports the interruption in the originating chat after checking the latest available checkpoint; a missing reply does not authorize another launch.
 
 ## Inspect from a terminal
 

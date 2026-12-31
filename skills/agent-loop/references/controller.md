@@ -8,7 +8,9 @@ From the target checkout invoke `python3 -B <installed-agent-loop>/scripts/contr
 
 ## Approve a plan
 
-Call `plan` before the single launch question. Supply the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, proposed commands, explicit model and effort assignments and limits. Review the returned requirements, dependency order, branch, roles and limits. The `plan` and `approve` CLI actions share one user decision: present the complete proposal once and immediately submit its digest on acceptance. Include any pilot scope in that proposal.
+Call `plan` before the single launch question. Supply the repository, exact base, selected issue numbers, optional linked specification numbers, baseline evidence, proposed commands, explicit model and effort assignments and limits. Review the returned requirements, dependency order, branch, roles and limits. The `plan` and `approve` CLI actions share one user decision: present the complete implementation Run once and immediately submit its digest on acceptance.
+
+This decision does not authorize model-based evaluations, including model-based pilots. Before any evaluation calls a model, separately approve its scope, exact model and effort assignments, and spending or usage limit.
 
 The example below is for offline tests only. For real work omit `fixture_acp` entirely, use the approved role assignments and follow [Local OpenCode](#local-opencode).
 
@@ -52,18 +54,33 @@ For new Runs omit legacy `verification_acp`. Never reuse approval from a differe
 
 ## Run and control
 
+A pending control request is not a stop acknowledgement. Check status and inspect the recorded child process group before accepting recovery when a stop is uncertain. The Controller owns transitions and the Integration Branch. Never run two Controllers against the same checkout.
+
 | Action | Input |
 | --- | --- |
 | `approve` | `{"digest":"<approved digest>"}`. Creates the local Integration Branch and runs the plan until stopped or finished. |
-| `status` | `{}`. Reads the latest checkpoint without calling a model or acquiring the Controller's writer lock. |
 | `pause` | `{}`. Requests a stop while running. Wait for status to confirm `paused`. |
 | `resume` | `{}`. Explicitly resumes a paused or interrupted Run. When necessary, supply `preserve_work: true` after inspecting dirty edits, `confirm_stopped: true` after verifying old children stopped, and a `decision` for a pending question. |
 | `cancel` | `{}`. Requests a stop while running or cancels an already confirmed paused Run. Preserves edits, branch and local history. |
 
-A pending control request is not a stop acknowledgement. An uncertain stop remains interrupted. Check status and inspect the recorded child process group before accepting recovery. The Controller owns transitions and the Integration Branch. Never run two Controllers against the same checkout.
+## Inspect from a terminal
 
-## Local evidence
+From the clone or any linked worktree, use the installed Controller script. Substitute its actual path in these examples:
 
-Status includes ticket outcomes, critical transitions, checks, Git identities, model and effort confirmed by session configuration, elapsed time, ACP sessions, resumed prompts, tool records and context observations. Unknown provider usage, billing and human time are represented as null. Invocation counts do not estimate model calls. The event history lives with the checkpoint under the Git common directory. Keep it private; checkpoint state contains frozen tracker requirements. The event history omits prompts, tool payloads and private reasoning.
+```sh
+python3 -B <installed-agent-loop>/scripts/controller.py list
+python3 -B <installed-agent-loop>/scripts/controller.py status --run feature/demo
+python3 -B <installed-agent-loop>/scripts/controller.py watch --run feature/demo
+python3 -B <installed-agent-loop>/scripts/controller.py logs --run feature/demo --limit 40
+python3 -B <installed-agent-loop>/scripts/controller.py metrics --run feature/demo --json
+```
 
-Use the [public CLI acceptance tests](../../../tests/test_controller.py) from a development checkout to reproduce the disposable fixture. The matched [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) exercise used isolated OpenCode and a synthetic tracker. A Run approval does not cover additional model-based experiments or publication.
+`--help` lists the commands. `--run` accepts an Integration Branch or the Run ID from `list`; omit it if the clone has only one Run. If a branch and an ID match different Runs, use `--run branch:BRANCH` or `--run id:ID`. Each command accepts `--json`. `watch --json` emits one JSON object per changed view; Ctrl+C ends only the watch. `logs` shows the most recent 20 events by default. The older `status BRANCH` invocation still emits JSON; it no longer needs `{}` on stdin.
+
+These commands read saved checkpoints and never start or contact the execution host, call a model, write state or take ownership. `status` shows the saved phase, active work, verified and blocked tickets, last recorded progress and usage. A recent heartbeat is evidence of a recent checkpoint. A stale or unknown heartbeat leaves activity and stop acknowledgement uncertain. Even when the last saved phase is `executing`, status does not establish that the Controller or children are currently running. `recorded_child_groups` contains the last saved process group IDs for stop verification; the IDs do not establish current activity or identity. A separate control file, if present, only shows a pending request for the checkpoint's execution epoch.
+
+Terminal views use event and ticket metadata. They omit frozen tracker text, free-form evidence and reasons, commands, session identifiers and tool payloads. Treat the underlying checkpoint as private. When the ticket records do not cover the planned order, `status` flags incomplete ticket data and shows only recorded outcomes. Usage values reflect saved reports; unavailable measurements are `unknown` in text and `null` in JSON. If sequence numbers are missing or out of order, or the dispatch count disagrees with the saved prompt count, `logs` still shows available records and totals derived from the event history are unknown. A token or cost total also requires a cumulative report for that measurement from each dispatched session's latest prompt. Prompts count Controller dispatches and do not measure provider model calls. Cost shows only host-reported amounts, grouped by currency. `metrics` shows requested and confirmed model and effort, plus reported context usage and capacity, for the latest recorded dispatch per role. `logs` shows these fields and their sources on the corresponding dispatch, session and context events.
+
+When an individual event record is malformed, `logs` skips it and `status` still shows the last readable event. History-derived totals remain unknown.
+
+Use the [public CLI acceptance tests](../../../tests/test_controller.py) from a development checkout to reproduce the disposable fixture. The matched [#51](https://github.com/sokolov-r-u/agent-skills/issues/51) exercise used isolated OpenCode and a synthetic tracker. Get separate approval for the scope, exact model assignments and budget of every model-based evaluation. Never substitute an approved model silently. Publication also requires separate approval.

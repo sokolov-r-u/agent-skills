@@ -1,6 +1,11 @@
 """Public Controller scenarios using the same disposable tracker as the bootstrap."""
 import json
+import os
+from pathlib import Path
 import re
+import selectors
+import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -17,6 +22,13 @@ class Controller(unittest.TestCase):
         self.fixture = fixture
         self.cli = fixture.cli.with_name("controller.py")
         self.host = self.cli.with_name("fixture_acp.py")
+        self.observer_bin = fixture.repo.parent / "observer-bin"
+        self.observer_bin.mkdir()
+        (self.observer_bin / "git").symlink_to(shutil.which("git"))
+        for tool in ("opencode", "gh"):
+            trap = self.observer_bin / tool
+            trap.write_text('#!/bin/sh\n: > "${0%/*}/unexpected-call"\nexit 1\n')
+            trap.chmod(0o700)
         fixture.issue(1)
         self.models = {
             role: {"model": "fixture/agent", "effort": "medium"}
@@ -49,6 +61,399 @@ class Controller(unittest.TestCase):
             fixture_acp=scenario,
             limits={"prompts": 30, "timeout_seconds": 10, **limits},
         )
+
+    def observe(self, *args, cwd=None):
+        return subprocess.run(
+            [sys.executable, "-B", str(self.cli), *args],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5,
+            cwd=cwd or self.fixture.repo, env=self.observer_env(),
+        )
+
+    def observer_env(self):
+        return {"PATH": str(self.observer_bin), "HOME": os.environ.get("HOME", str(self.fixture.repo.parent))}
+
+    def test_terminal_discovery_and_selection_across_worktrees(self):
+        f = self.fixture
+        root = f.repo / ".git" / "agent-loop"
+        help_output = self.observe("--help")
+        for action in ("list", "status", "watch", "logs", "metrics"):
+            self.assertIn(action, help_output.stdout)
+        self.assertEqual(json.loads(self.observe("list", "--json").stdout)["runs"], [])
+        missing = self.observe("status", "--run", "missing", "--json")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertFalse(root.exists())
+
+        first = self.plan()
+        f.branch = "feature/second"
+        second = self.plan()
+        linked = f.repo.parent / "linked"
+        f.git("worktree", "add", "--detach", str(linked), f.base)
+        listing = self.observe("list", "--json", cwd=linked)
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        self.assertEqual({run["id"] for run in json.loads(listing.stdout)["runs"]},
+                         {first["id"], second["id"]})
+        ambiguous = self.observe("status", cwd=linked)
+        self.assertNotEqual(ambiguous.returncode, 0)
+        self.assertIn("--run", ambiguous.stderr)
+        invalid = self.observe("status", "--run", "typo:feature/demo", "--json", cwd=linked)
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertFalse(json.loads(invalid.stdout)["ok"])
+        self.assertNotIn(first["id"], invalid.stdout)
+        self.assertNotIn(second["id"], invalid.stdout)
+        selected = self.observe("status", "--run", f.branch, "--json", cwd=linked)
+        self.assertEqual(json.loads(selected.stdout)["id"], second["id"])
+        selected = self.observe("status", "--run", first["id"], cwd=linked)
+        self.assertIn("feature/demo", selected.stdout)
+        self.assertIn("planned", selected.stdout)
+
+    def test_terminal_rejects_a_selector_matching_distinct_run_ids_and_branches(self):
+        first = self.plan()
+        self.fixture.branch = first["id"]
+        second = self.plan()
+
+        ambiguous = self.observe("status", "--run", first["id"], "--json")
+        self.assertNotEqual(ambiguous.returncode, 0)
+        self.assertIn("ambiguous", json.loads(ambiguous.stdout)["error"])
+        for selector, expected in ((f'id:{first["id"]}', first["id"]),
+                                   (f'branch:{first["id"]}', second["id"])):
+            result = self.observe("status", "--run", selector, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["id"], expected)
+
+    def test_terminal_reads_report_measured_and_unknown_usage_without_leaking_evidence(self):
+        f = self.fixture
+        f.issue(1, [9], body="private ticket body")
+        f.issue(2)
+        planned = self.plan(issues=(1, 2), checks=[
+            {"argv": ["git", "diff", "--check"], "label": "private verification label"}
+        ])
+        self.call("approve", digest=planned["digest"])
+        root = f.repo / ".git" / "agent-loop"
+
+        def artifact_contents():
+            return {path.relative_to(root): (path.read_bytes(), path.stat().st_mtime_ns)
+                    for path in root.rglob("*") if path.is_file()}
+
+        before = artifact_contents()
+        head = f.git("rev-parse", "HEAD")
+        responses = {}
+        for action in ("status", "logs", "metrics"):
+            result = self.observe(action, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for secret in ("private ticket body", "private verification label",
+                           "must never be persisted", '"session":', '"reason":'):
+                self.assertNotIn(secret, result.stdout)
+            responses[action] = json.loads(result.stdout)
+            self.assertIn(planned["id"], self.observe(action).stdout)
+        status = responses["status"]
+        self.assertEqual(status["phase"], "partial")
+        self.assertEqual(status["activity"], "inactive")
+        self.assertEqual(status["verified"], [2])
+        self.assertEqual(status["blocked"], [1])
+        self.assertEqual(status["last_progress"]["event"], "controller_stopped")
+        events = responses["logs"]["events"]
+        self.assertLessEqual(len(events), 20)
+        self.assertEqual(events[-1]["event"], "controller_stopped")
+        self.assertEqual([event["sequence"] for event in events],
+                         sorted(event["sequence"] for event in events))
+        metrics = responses["metrics"]["metrics"]
+        self.assertEqual(metrics["input_tokens"], 700)
+        self.assertEqual(metrics["cost"], {"USD": 7})
+        worker = metrics["assignments"]["worker"]
+        self.assertEqual(worker["requested"], {
+            "model": "fixture/agent", "effort": "medium", "source": "approved Controller dispatch",
+        })
+        self.assertEqual(worker["observed"], {
+            "model": "fixture/agent", "effort": "medium", "source": "ACP session configuration",
+        })
+        self.assertEqual(worker["context"], {
+            "used": 120, "size": 8192, "source": "ACP session/update usage_update",
+        })
+        logs = json.loads(self.observe("logs", "--limit", "200", "--json").stdout)["events"]
+        for kind, field in (("dispatch", "requested"), ("session", "observed"), ("context", "context")):
+            event = next(event for event in logs if event["event"] == kind and event.get("role") == "worker")
+            self.assertEqual(event[field], worker[field])
+        self.assertIsNone(metrics["model_calls"])
+        self.assertIsNone(metrics["cache_write_tokens"])
+        self.assertIn("unknown", self.observe("metrics").stdout)
+        self.assertEqual(artifact_contents(), before)
+        self.assertEqual(f.git("rev-parse", "HEAD"), head)
+        self.assertFalse((self.observer_bin / "unexpected-call").exists())
+
+    def test_terminal_metrics_distinguish_missing_identifiers_from_no_events(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        for prompts, events, expected in (
+            (0, [], {"sessions": 0, "resumed_prompts": 0, "tools": 0}),
+            (1, [{"event": "dispatch", "role": "worker", "requested": {
+                "model": "private value\n", "effort": "medium", "extra": "private value",
+            }}, {"event": "tool", "session": "worker"}],
+             {"sessions": None, "resumed_prompts": None, "tools": None}),
+            (1, [{"event": "session", "session": "worker"},
+              {"event": "dispatch", "session": "worker", "resumed": False},
+              {"event": "tool", "session": "worker"}],
+             {"sessions": 1, "resumed_prompts": 0, "tools": None}),
+        ):
+            with self.subTest(events=events):
+                numbered = [dict(event, sequence=index) for index, event in enumerate(events, 1)]
+                checkpoint.write_text(json.dumps({**saved, "prompts": prompts, "events": numbered}))
+                result = self.observe("metrics", "--json")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("private value", result.stdout)
+                metrics = json.loads(result.stdout)["metrics"]
+                self.assertEqual({key: metrics[key] for key in expected}, expected)
+        checkpoint.write_text(json.dumps({**saved, "events": [
+            {"event": "dispatch", "role": "worker"},
+            {"event": "session"}, {"event": "context"},
+        ]}))
+        metrics = json.loads(self.observe("metrics", "--json").stdout)["metrics"]
+        self.assertEqual(metrics["assignments"]["worker"], {
+            "requested": None, "observed": None, "context": None,
+        })
+        logs = json.loads(self.observe("logs", "--json").stdout)["events"]
+        for event, field in zip(logs, ("requested", "observed", "context")):
+            self.assertIsNone(event[field])
+
+    def test_terminal_metrics_require_usage_for_the_latest_dispatch_of_a_reused_session(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        events = [
+            {"event": "session", "session": "worker"},
+            {"event": "dispatch", "session": "worker", "resumed": False, "role": "worker"},
+            {"event": "usage", "session": "worker", "inputTokens": 100, "outputTokens": 10,
+             "cost": {"amount": 1, "currency": "USD"}},
+            {"event": "dispatch", "session": "worker", "resumed": True, "role": "worker"},
+        ]
+        for extra, expected in (
+            ([], (None, None, None)),
+            ([{"event": "usage", "session": "worker", "inputTokens": 125}], (125, None, None)),
+        ):
+            with self.subTest(extra=extra):
+                numbered = [dict(event, sequence=index) for index, event in enumerate(events + extra, 1)]
+                checkpoint.write_text(json.dumps({**saved, "prompts": 2, "events": numbered}))
+                result = self.observe("metrics", "--json")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                metrics = json.loads(result.stdout)["metrics"]
+                self.assertEqual(metrics["resumed_prompts"], 1)
+                self.assertEqual(tuple(metrics[k] for k in ("input_tokens", "output_tokens", "cost")), expected)
+
+    def test_terminal_metrics_do_not_report_partial_dispatch_history_as_run_totals(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        events = [
+            {"event": "session", "session": "worker", "sequence": 1},
+            {"event": "dispatch", "session": "worker", "resumed": False, "sequence": 2},
+            {"event": "usage", "session": "worker", "sequence": 3, "inputTokens": 100, "outputTokens": 10,
+             "cost": {"amount": 1, "currency": "USD"}},
+        ]
+        checkpoint.write_text(json.dumps({**saved, "prompts": 2, "events": events}))
+        for action in ("metrics", "status"):
+            result = self.observe(action, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            metrics = json.loads(result.stdout)["metrics"]
+            self.assertEqual(metrics["prompts"], 2)
+            for key in ("input_tokens", "output_tokens", "cost", "sessions", "resumed_prompts"):
+                self.assertIsNone(metrics[key], key)
+        self.assertIn("input_tokens: unknown", self.observe("metrics").stdout)
+
+    def test_terminal_logs_keep_available_records_without_totals_for_event_gaps(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        events = [
+            {"event": "session", "session": "worker", "sequence": 1},
+            {"event": "dispatch", "session": "worker", "resumed": False, "sequence": 2},
+            {"event": "usage", "session": "worker", "sequence": 4, "inputTokens": 100},
+        ]
+        checkpoint.write_text(json.dumps({**saved, "prompts": 1, "events": events}))
+        for action in ("metrics", "status"):
+            result = self.observe(action, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            metrics = json.loads(result.stdout)["metrics"]
+            self.assertEqual(metrics["prompts"], 1)
+            for key in ("tools", "assistant_message_chunks", "input_tokens", "sessions", "resumed_prompts"):
+                self.assertIsNone(metrics[key], key)
+        result = self.observe("logs", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        logs = json.loads(result.stdout)
+        self.assertIsNone(logs["total_events"])
+        self.assertEqual([event["sequence"] for event in logs["events"]], [1, 2, 4])
+        self.assertIn("event history incomplete", self.observe("logs").stdout)
+
+    def test_terminal_preserves_last_progress_around_an_incomplete_event(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        events = [
+            {"event": "dispatch", "session": "worker", "resumed": False, "sequence": 1},
+            {"message": "private malformed payload"},
+            {"event": "controller_stopped", "outcome": "interrupted", "sequence": 2},
+        ]
+        checkpoint.write_text(json.dumps({**saved, "prompts": 1, "events": events}))
+
+        status = self.observe("status", "--json")
+        logs = self.observe("logs", "--json")
+        for result in (status, logs):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("private malformed payload", result.stdout)
+        status, logs = (json.loads(result.stdout) for result in (status, logs))
+        self.assertEqual(status["last_progress"], {
+            "sequence": 2, "event": "controller_stopped", "outcome": "interrupted",
+        })
+        self.assertIsNone(status["metrics"]["resumed_prompts"])
+        self.assertEqual([event["event"] for event in logs["events"]], ["dispatch", "controller_stopped"])
+        self.assertIsNone(logs["total_events"])
+
+    def test_terminal_omits_unusable_event_names_and_leaves_history_totals_unknown(self):
+        self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        planned = {"event": "planned", "sequence": 1, "timestamp": 10}
+        for name in ("", "private unrecognized event name"):
+            with self.subTest(name=name):
+                events = [planned, {"event": name, "sequence": 2, "timestamp": 20}]
+                checkpoint.write_text(json.dumps({**saved, "prompts": 0, "events": events}))
+                views = {}
+                for action in ("status", "logs", "metrics"):
+                    result = self.observe(action, "--json")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    views[action] = json.loads(result.stdout)
+
+                self.assertEqual(views["status"]["last_progress"], planned)
+                self.assertEqual(views["logs"]["events"], [planned])
+                self.assertIsNone(views["logs"]["total_events"])
+                for action in ("status", "metrics"):
+                    metrics = views[action]["metrics"]
+                    self.assertEqual(metrics["prompts"], 0)
+                    for key in ("tools", "assistant_message_chunks", "sessions", "resumed_prompts",
+                                "elapsed_seconds"):
+                        self.assertIsNone(metrics[key], key)
+
+    def test_interrupted_status_shows_last_recorded_children_without_changing_ownership(self):
+        planned = self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        saved = json.loads(checkpoint.read_text())
+        checkpoint.write_text(json.dumps({
+            **saved, "phase": "interrupted", "uncertain_stop": True,
+            "children": [4123, "private value", False, -1, 0],
+        }))
+        before = {path.name: (path.read_bytes(), path.stat().st_mtime_ns)
+                  for path in checkpoint.parent.iterdir() if path.is_file()}
+        result = self.observe("status", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("private value", result.stdout)
+        status = json.loads(result.stdout)
+        self.assertEqual(status["id"], planned["id"])
+        self.assertEqual(status["activity"], "unknown")
+        self.assertTrue(status["uncertain_stop"])
+        self.assertEqual(status["recorded_child_groups"], [4123])
+        self.assertIn("Last recorded child process groups: 4123", self.observe("status").stdout)
+        self.assertEqual({path.name: (path.read_bytes(), path.stat().st_mtime_ns)
+                          for path in checkpoint.parent.iterdir() if path.is_file()}, before)
+
+    def test_incomplete_checkpoint_and_stale_heartbeat_are_reported_without_claiming_liveness(self):
+        planned = self.plan()
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        # A checkpoint from a dead execution host may outlast its owner.
+        checkpoint.write_text(json.dumps({
+            "version": 1, "id": planned["id"], "branch": self.fixture.branch,
+            "phase": "executing", "process": {"heartbeat": 1},
+        }))
+        lock = checkpoint.with_name("writer.lock")
+        lock.unlink()
+        result = json.loads(self.observe("status", "--json").stdout)
+        self.assertEqual(result["phase"], "executing")
+        self.assertEqual(result["activity"], "heartbeat-stale")
+        self.assertTrue(result["uncertain_stop"])
+        self.assertFalse(result["tasks_complete"])
+        self.assertIsNone(result["last_progress"])
+        self.assertIsNone(result["metrics"]["prompts"])
+        self.assertIsNone(json.loads(self.observe("logs", "--json").stdout)["events"])
+        self.assertFalse(lock.exists())
+        checkpoint.write_text('{"truncated":')
+        corrupt = self.observe("status", "--json")
+        self.assertNotEqual(corrupt.returncode, 0)
+        self.assertIn("checkpoint", json.loads(corrupt.stdout)["error"])
+        self.assertEqual(checkpoint.read_text(), '{"truncated":')
+        self.assertFalse(lock.exists())
+
+    def test_terminal_status_marks_missing_approved_tickets_unknown(self):
+        self.fixture.issue(2)
+        self.plan(issues=(1, 2))
+        checkpoint, = (self.fixture.repo / ".git" / "agent-loop").rglob("run.json")
+        status = json.loads(self.observe("status", "--json").stdout)
+        self.assertTrue(status["tasks_complete"])
+
+        saved = json.loads(checkpoint.read_text())
+        del saved["tasks"]["2"]
+        checkpoint.write_text(json.dumps(saved))
+        status = json.loads(self.observe("status", "--json").stdout)
+        self.assertFalse(status["tasks_complete"])
+        self.assertEqual(status["tasks"]["1"]["state"], "pending")
+        self.assertNotIn("2", status["tasks"])
+        result = self.observe("status")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Blocked: unknown", result.stdout)
+        self.assertIn("Ticket data incomplete", result.stdout)
+
+    def test_watch_during_atomic_checkpoints_and_watch_exit_leave_execution_alone(self):
+        controller = self.run_held()
+        f = self.fixture
+        with subprocess.Popen(
+            [sys.executable, "-B", str(self.cli), "watch", "--json"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            cwd=f.repo, env=self.observer_env(),
+        ) as watcher, selectors.DefaultSelector() as output:
+            try:
+                output.register(watcher.stdout, selectors.EVENT_READ)
+                self.assertTrue(output.select(5), "watch did not emit an initial checkpoint")
+                first = json.loads(watcher.stdout.readline())
+                self.assertEqual(first["phase"], "executing")
+                self.assertEqual(first["active"]["issue"], 1)
+                self.assertEqual(first["metrics"]["prompts"], 1)
+                self.assertIsNone(first["metrics"]["input_tokens"])
+
+                # The writer replaces the checkpoint as it acknowledges the pause.
+                self.call("pause")
+                stdout, _ = controller.communicate(timeout=10)
+                self.assertEqual(json.loads(stdout)["phase"], "paused")
+                deadline = time.monotonic() + 5
+                while True:
+                    self.assertTrue(output.select(max(0, deadline - time.monotonic())))
+                    update = json.loads(watcher.stdout.readline())
+                    self.assertEqual(update["id"], first["id"])
+                    if update["phase"] == "paused":
+                        break
+                self.assertEqual(update["activity"], "inactive")
+                self.assertEqual(update["metrics"]["prompts"], 1)
+            finally:
+                if watcher.poll() is None:
+                    watcher.send_signal(signal.SIGINT)
+                watcher.communicate(timeout=5)
+
+    def test_stopping_watch_while_controller_is_running_does_not_send_control(self):
+        controller = self.run_held()
+        f = self.fixture
+        with subprocess.Popen(
+            [sys.executable, "-B", str(self.cli), "watch", "--json"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            cwd=f.repo, env=self.observer_env(),
+        ) as watcher, selectors.DefaultSelector() as output:
+            try:
+                output.register(watcher.stdout, selectors.EVENT_READ)
+                self.assertTrue(output.select(5))
+                self.assertEqual(json.loads(watcher.stdout.readline())["phase"], "executing")
+            finally:
+                if watcher.poll() is None:
+                    watcher.send_signal(signal.SIGINT)
+                watcher.communicate(timeout=5)
+        self.assertEqual(watcher.returncode, 0)
+        self.assertIsNone(controller.poll())
+        self.assertEqual(self.call("status")["phase"], "executing")
+        self.assertFalse(list((f.repo / ".git" / "agent-loop").rglob("control.json")))
 
     def test_digest_refusal_and_reviewed_delivery(self):
         plan = self.plan()

@@ -14,17 +14,15 @@ import time
 import uuid
 
 import loop
+import observe
 from acp import ACP, Interrupted, group_stopped
 from tracker import fetch, require, revalidate
 
 
-ROLES = {"worker", "advisor", "standards", "spec", "integration", "final_standards", "final_spec"}
+ROLES = observe.ROLES
 CONTROLS = ["status", "pause", "resume", "cancel"]
 WARNING = "Closing the tab or application may leave work running and consuming the approved budget."
 TERMINAL = {"completed", "partial", "needs-attention", "cancelled"}
-COUNTERS = {"input_tokens": "inputTokens", "output_tokens": "outputTokens",
-            "cache_read_tokens": "cachedReadTokens", "cache_write_tokens": "cachedWriteTokens",
-            "reasoning_tokens": "thoughtTokens"}
 TOKEN = re.compile(r"[\w./:#-]{1,150}", re.ASCII)
 
 
@@ -472,42 +470,7 @@ def report(run):
         if run["host_mode"] == "opencode":
             result["command"] = run["argv"]
             result["warning"] += " OpenCode uses your current environment and permissions without additional isolation."
-    events = run["events"]
-    tools = {}
-    usage = {event["session"]: {} for event in events if event["event"] == "session"}
-    for event in events:
-        if event["event"] == "tool":
-            key = event["session"], event["tool"]
-            tool = tools.setdefault(key, {"start": None, "duration": None})
-            if event["status"] in ("pending", "in_progress") and tool["start"] is None:
-                tool["start"] = event["timestamp"]
-            if event["status"] in ("completed", "failed") and tool["duration"] is None:
-                if tool["start"] is not None:
-                    tool["duration"] = event["timestamp"] - tool["start"]
-        if event["event"] == "usage":
-            usage[event["session"]].update({
-                key: event[key] for key in (*COUNTERS.values(), "cost") if key in event
-            })
-    totals = {
-        label: sum(session[field] for session in usage.values())
-        if usage and all(field in session for session in usage.values()) else None
-        for label, field in COUNTERS.items()
-    }
-    cost = None
-    if usage and all("cost" in session for session in usage.values()):
-        costs = [session["cost"] for session in usage.values()]
-        currencies = {entry["currency"] for entry in costs}
-        cost = {currency: sum(e["amount"] for e in costs if e["currency"] == currency)
-                for currency in currencies}
-    result["metrics"] = dict(
-        totals, model_calls=None, assistant_records=None, active_human_seconds=None, cost=cost,
-        elapsed_seconds=events[-1]["timestamp"] - events[0]["timestamp"]
-        if events else None, prompts=run["prompts"],
-        sessions=sum(event["event"] == "session" for event in events),
-        resumed_prompts=sum(event["event"] == "dispatch" and event["resumed"] for event in events),
-        assistant_message_chunks=sum(event["event"] == "assistant_chunk" for event in events),
-        tools=len(tools), tool_durations=[tool["duration"] for tool in tools.values()],
-    )
+    result["metrics"] = observe.metrics(run)
     return result
 
 
@@ -540,27 +503,7 @@ def main():
             and branch not in ("main", "master") and not branch.startswith("-"),
             "Choose a valid Integration Branch")
     common = Path(loop.git("rev-parse", "--git-common-dir")).resolve()
-    folder = common / "agent-loop" / "controller-v1" / digest(branch)
-    if action == "status":
-        run = read(folder / "run.json")
-        result = report(run)
-        if run["phase"] == "executing":
-            age = max(0, time.time() - run["process"]["heartbeat"])
-            result["heartbeat_age_seconds"] = age
-            try:
-                with (folder / "writer.lock").open("a") as writer:
-                    fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                if age > 5:
-                    result["activity"] = "heartbeat-stale"
-                pending = folder / "control.json"
-                if pending.exists():
-                    request = read(pending)
-                    if request["epoch"] == run["epoch"]:
-                        result["control"] = f"{request['action']}-pending"
-            else:
-                result.update(phase="interrupted", uncertain_stop=True, activity="writer-not-running")
-        return result
+    folder = observe.run_folder(observe.run_root(common), branch)
     if action == "pause" or (action == "cancel" and read(folder / "run.json")["phase"] == "executing"):
         return control(folder, action)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -655,6 +598,8 @@ def write(action, branch, path, data):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 1 or sys.argv[1] in (*observe.ACTIONS, "-h", "--help"):
+        sys.exit(observe.cli(sys.argv[1:]))
     try:
         print(json.dumps({"ok": True, **main()}))
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:

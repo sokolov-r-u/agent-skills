@@ -15,7 +15,7 @@ Use these commands to choose the next stage of work. An explicit request to publ
 | Skill | When to use it |
 | --- | --- |
 | [`setup-matt-pocock-skills`](skills/setup-matt-pocock-skills/SKILL.md) | Configure the project's issue tracker, labels, and domain documentation. |
-| [`grill-with-docs`](skills/grill-with-docs/SKILL.md) | Discuss a design and settle open decisions. |
+| [`grill-me`](skills/grill-me/SKILL.md) | Discuss a design, document decisions, and check the draft with an independent reviewer. |
 | [`to-spec`](skills/to-spec/SKILL.md) | Turn agreed decisions into a specification and publish it to the configured tracker. |
 | [`triage`](skills/triage/SKILL.md) | Review incoming issues, identify what needs attention, or prepare an issue for implementation. |
 | [`to-tickets`](skills/to-tickets/SKILL.md) | Break a specification into independently verifiable tickets with dependencies. |
@@ -41,7 +41,7 @@ The agent can use these during a workflow. You can also request one directly for
 
 Follow the [project setup guide](PROJECT_SETUP.md) to install and configure the collection in your repository.
 
-For a change that needs discussion, start with `grill-with-docs`, capture the result with `to-spec`, and use `to-tickets` if the work needs separate tickets. Run `implement` when the work is agreed and `pr` when you want to publish it.
+For a change that needs discussion, start with `grill-me`, capture the result with `to-spec`, and use `to-tickets` if the work needs separate tickets. Run `implement` when the work is agreed and `pr` when you want to publish it.
 
 ## How we evaluate skills
 

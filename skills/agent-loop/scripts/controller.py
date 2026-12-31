@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -13,17 +14,16 @@ import time
 import uuid
 
 import loop
-from acp import ACP, Interrupted, group_stopped
+import observe
+import result_contract
+from acp import ACP, ACPFailure, Interrupted, group_stopped
 from tracker import fetch, require, revalidate
 
 
-ROLES = {"worker", "advisor", "standards", "spec", "integration", "final_standards", "final_spec"}
+ROLES = observe.ROLES
 CONTROLS = ["status", "pause", "resume", "cancel"]
 WARNING = "Closing the tab or application may leave work running and consuming the approved budget."
 TERMINAL = {"completed", "partial", "needs-attention", "cancelled"}
-COUNTERS = {"input_tokens": "inputTokens", "output_tokens": "outputTokens",
-            "cache_read_tokens": "cachedReadTokens", "cache_write_tokens": "cachedWriteTokens",
-            "reasoning_tokens": "thoughtTokens"}
 TOKEN = re.compile(r"[\w./:#-]{1,150}", re.ASCII)
 
 
@@ -39,24 +39,32 @@ def strings(value):
     return isinstance(value, list) and loop.all_strings(value)
 
 
-def host_command(data, remotes):
-    fixture = data.get("fixture_acp")
-    probe = data.get("verification_acp")
-    require((fixture is None) != (probe is None),
-            "Choose a fake ACP fixture or a separately approved isolated verification")
-    if fixture is not None:
+def check_repository(repo):
+    require(isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo),
+            "Expected owner/repository")
+    require(loop.command("gh", "repo", "view", repo, "--json", "nameWithOwner",
+                         "--jq", ".nameWithOwner") == repo, "Repository identity mismatch")
+    remotes = loop.git("remote", "-v")
+    if remotes:
+        require(any(re.search(rf"[:/]{re.escape(repo)}(?:\.git)?\s+\(fetch\)$", line, re.I)
+                    for line in remotes.splitlines()), "Checkout remote does not match repository")
+
+
+def host_command(data):
+    require("verification_acp" not in data,
+            "Legacy verification_acp plan: review local OpenCode permissions and create a new plan")
+    if "fixture_acp" in data:
+        fixture = data["fixture_acp"]
         require(isinstance(fixture, str) and re.fullmatch(r"[a-z][a-z-]{0,40}", fixture),
                 "Supply a bundled ACP fixture scenario name")
         script = Path(__file__).with_name("fixture_acp.py").resolve()
         require(script.is_file(), "Reinstall the bundled ACP fixture")
         return "fixture", [sys.executable, "-IB", str(script), fixture]
-    require(not remotes, "Host verification requires a disposable checkout without a remote")
-    require(isinstance(probe, dict) and set(probe) == {"argv", "sandbox", "approval"}
-            and strings(probe["argv"]) and loop.all_strings([probe["sandbox"], probe["approval"]]),
-            "Record the ACP command, sandbox and separate host verification approval")
     require(type(data["limits"].get("prompts")) is int and data["limits"]["prompts"] > 0,
-            "Set an explicit approved prompt cap for host verification")
-    return "verification", probe["argv"]
+            "Set an explicit approved prompt cap for OpenCode")
+    executable = shutil.which("opencode")
+    require(executable, "OpenCode is missing from PATH; install it before planning")
+    return "opencode", [str(Path(executable).absolute()), "acp"]
 
 
 def make_plan(data, branch):
@@ -64,16 +72,8 @@ def make_plan(data, branch):
     require(isinstance(data.get("limits"), dict), "Expected an execution limits object")
     require(loop.git("rev-parse", "HEAD") == data["base"], "Check out the approved base")
     require(not loop.git("branch", "--list", branch), "Choose a new Integration Branch")
-    repo = data["repo"]
-    require(isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo),
-            "Expected owner/repository")
-    require(loop.command("gh", "repo", "view", repo, "--json", "nameWithOwner",
-                         "--jq", ".nameWithOwner") == repo, "Repository identity mismatch")
-    remotes = loop.git("remote", "-v")
-    if remotes:
-        require(any(re.search(rf"[:/]({re.escape(repo)})(?:\.git)?(?:\s|$)", line)
-                    for line in remotes.splitlines()), "Checkout remote does not match repository")
-    mode, argv = host_command(data, remotes)
+    check_repository(data["repo"])
+    mode, argv = host_command(data)
     require(all(Path(__file__).resolve().parents[1].joinpath("references", name).is_file()
                 for name in ("controller.md", "controller-roles.md")), "Reinstall the complete Controller skill")
     roles = data["roles"]
@@ -168,26 +168,81 @@ class Controller:
         self.check_stop()
         self.verify_git(task)
         require(self.run["prompts"] < self.run["limits"]["prompts"], "Prompt budget exhausted")
-        self.context = dict(ticket=task["issue"], assignment=uuid.uuid4().hex,
-                            role=role, attempt=task["attempts"], round=task["fixes"])
-        identity = dict(run=self.run["id"], **self.context)
+        slot = (f"{operation}:{role}:{task['attempts']}:{task['fixes']}:"
+                f"{task['consultations']}:{task['questions']}:{task.get('reconciliations', 0)}")
+        require(task.get("exhausted_result_retry") != slot,
+                f"{role} {operation} for {task['issue']}: structured result retry already exhausted")
         new = handle is None
         host, session, self.session = self.start_host(role, task, cwd) if new else handle
+        retries = task.setdefault("result_retries", [])
+        work_tree = task.get("pending_work_result") if operation == "work" else None
+        report_only = work_tree is not None or slot in retries
         try:
-            self.check_stop()
-            self.run["prompts"] += 1
-            self.event("dispatch", operation=operation, resumed=host.prompts > 0,
-                       requested=self.run["request"]["roles"][role])
-            host.prompts += 1
-            started = time.monotonic()
-            report = host.prompt(session, dict(identity=identity, operation=operation,
-                                               sources=sources, outcomes=expected))
-            require(isinstance(report, dict) and report.get("identity") == identity,
-                    "Stale or unauthorized assignment report")
-            outcome = report.get("outcome")
-            require(isinstance(outcome, str) and outcome in expected, "Out-of-phase assignment report")
-            self.event("result", outcome=outcome, duration_seconds=time.monotonic() - started)
-            return report
+            while True:
+                token = uuid.uuid4().hex
+                self.context = dict(ticket=task["issue"], assignment=uuid.uuid4().hex, role=role,
+                                    attempt=task["attempts"], round=task["fixes"])
+                self.check_stop()
+                self.verify_git(task)
+                require(self.run["prompts"] < self.run["limits"]["prompts"], "Prompt budget exhausted")
+                if work_tree is not None:
+                    require(loop.staged_tree() == work_tree, "Work changed before report-only recovery")
+                with host.assignment(operation, expected, token):
+                    self.check_stop()
+                    if operation == "work":
+                        task["work_dispatched"] = loop.git("write-tree")
+                    elif operation == "commit":
+                        task["commit_dispatched"] = True
+                    self.run["prompts"] += 1
+                    self.event("dispatch", operation=operation, resumed=host.prompts > 0,
+                               report_only=bool(report_only), requested=self.run["request"]["roles"][role])
+                    host.prompts += 1
+                    started = time.monotonic()
+                    receipt = host.prompt(session, {
+                        "operation": operation, "sources": sources, "ticket": task["issue"], "role": role,
+                        "submission": result_contract.schema(operation, expected, token),
+                        "report_only": bool(report_only),
+                    }, token)
+                self.check_stop()
+                if work_tree is not None:
+                    self.verify_git(task)
+                    require(loop.staged_tree() == work_tree, "Report-only recovery changed the submitted work")
+                if cwd is not None:
+                    self.verify_readonly_copy(cwd, sources["tree"])
+                if receipt.arguments is not None:
+                    result, errors = result_contract.validate(operation, expected, token, receipt.arguments)
+                    require(not errors, "Stored structured result failed Controller validation")
+                    if operation == "work" and result["outcome"] in ("ready_for_review", "already_satisfied"):
+                        task["received_work"] = {"result": result, "tree": loop.staged_tree()}
+                    self.event("result", outcome=result["outcome"], duration_seconds=time.monotonic() - started)
+                    return result
+                if operation == "commit" and loop.git("rev-parse", "HEAD") != self.run["head"]:
+                    return {"outcome": "commit_reported", "recovered": True}
+                self.verify_git(task)
+                if operation == "work":
+                    try:
+                        work_tree = task["pending_work_result"] = loop.staged_tree()
+                    except ValueError:
+                        task["work_result_needs_reconciliation"] = True
+                        self.checkpoint()
+                        raise ACPFailure("Work ended without a structured result and has unstaged or untracked edits; "
+                                         "preserve and reconcile the edits before recovery",
+                                         "session/prompt", "invalid-report") from None
+                kind = "invalid-report" if receipt.available else "submission-unavailable"
+                reason = "Assignment ended without an accepted structured result"
+                if kind == "submission-unavailable":
+                    reason += ": submit_result MCP was unavailable"
+                elif receipt.errors:
+                    reason += ": " + " ".join(receipt.errors)
+                if (kind != "invalid-report" or operation == "commit" or slot in retries
+                        or self.run["prompts"] >= self.run["limits"]["prompts"]):
+                    if kind == "invalid-report" and slot in retries:
+                        task["exhausted_result_retry"] = slot
+                        reason += "; automatic report retry exhausted"
+                    raise ACPFailure(f"{role} {operation} for {task['issue']}: {reason}", "session/prompt", kind)
+                retries.append(slot)
+                self.event("result_retry", operation=operation)
+                report_only = True
         finally:
             if new:
                 self.close_host(host)
@@ -195,6 +250,7 @@ class Controller:
             self.session = None
 
     def verify_git(self, task):
+        loop.no_git_operation()
         require(loop.git("branch", "--show-current") == self.run["branch"], "Wrong Integration Branch")
         require(loop.git("rev-parse", "HEAD") == self.run["head"], "Unexpected HEAD; preserve work")
         if task["state"] in ("reviewing", "authorized"):
@@ -265,26 +321,9 @@ class Controller:
         for axis in ("standards", "spec"):
             if axis in reports:
                 continue
-            role = f"final_{axis}" if task["issue"] == "final" else axis
-            with tempfile.TemporaryDirectory(prefix="agent-loop-review-") as workdir:
-                root = Path(workdir)
-                self.review_checkout(root, task)
-                sources = dict(self.sources(task), cwd=str(root), tree=task["tree"],
-                               axis=axis, guide=self.guide("controller-roles.md"),
-                               shared_review=self.skill("code-review"), command_results=task["checks"])
-                report = self.dispatch(role, task, "review", sources, ["review_reported"], cwd=root)
-            errors = [
-                f"{key} must be a nonempty string"
-                for key in ("evidence", "tests", "checks")
-                if not loop.all_strings([report.get(key)])
-            ]
-            required = report.get("required")
-            if required != [] and not strings(required):
-                errors.append("required must be an array of nonempty strings (use [] for no findings)")
-            scope = "final integration" if task["issue"] == "final" else f"ticket #{task['issue']}"
-            require(not errors, f"Invalid {axis.title()} review for {scope}: {'; '.join(errors)}")
+            report = self.review_report(task, axis)
             self.verify_git(task)
-            reports[axis] = {key: report[key] for key in ("evidence", "tests", "checks", "required")}
+            reports[axis] = report
             self.event("review_axis", ticket=task["issue"], axis=axis, tree=task["tree"],
                        round=task["fixes"], required=len(report["required"]))
         loop.review(self.run, task, dict(
@@ -295,6 +334,16 @@ class Controller:
         ))
         self.event("review", ticket=task["issue"], round=task["fixes"],
                    state=task["state"], tree=task["tree"])
+
+    def review_report(self, task, axis):
+        role = f"final_{axis}" if task["issue"] == "final" else axis
+        with tempfile.TemporaryDirectory(prefix="agent-loop-review-") as workdir:
+            root = Path(workdir) / "checkout"
+            self.review_checkout(root, task)
+            sources = dict(self.sources(task), cwd=str(root), tree=task["tree"],
+                           axis=axis, guide=self.guide("controller-roles.md"),
+                           shared_review=self.skill("code-review"), command_results=task["checks"])
+            return self.dispatch(role, task, "review", sources, ["review_reported"], cwd=root)
 
     def review_checkout(self, root, task):
         self.verify_git(task)
@@ -307,7 +356,32 @@ class Controller:
                            capture_output=True, check=True, timeout=60)
         require(loop.git("-C", str(root), "write-tree") == task["tree"], "Review copy differs from submitted tree")
 
-    def work(self, task, handle, role):
+    def verify_readonly_copy(self, cwd, tree):
+        loop.no_git_operation(cwd)
+        require(loop.git("-C", str(cwd), "rev-parse", "HEAD") == self.run["head"]
+                and loop.git("-C", str(cwd), "write-tree") == tree
+                and not loop.git("-C", str(cwd), "ls-files", "--others", "--exclude-standard"),
+                "Read-only assignment changed its checkout")
+        loop.git("-C", str(cwd), "diff", "--quiet", "--ignore-submodules=none")
+
+    def advise(self, task):
+        pending = task["pending_advice"]
+        with tempfile.TemporaryDirectory(prefix="agent-loop-advice-") as workdir:
+            root = Path(workdir) / "checkout"
+            tree = pending["tree"]
+            self.review_checkout(root, dict(task, state="reviewing", tree=tree))
+            advice = self.dispatch("advisor", task, "advise", dict(
+                self.sources(task), cwd=str(root), tree=tree, guide=self.guide("controller-roles.md"),
+                question=pending["question"],
+            ), ["advice_reported"], cwd=root)
+        loop.record(self.run, task, "decision", dict(
+            scope="task", choice="Return advisory recommendation to Worker", reason=advice["evidence"],
+        ))
+        task["last_advice"] = advice["evidence"]
+        task.pop("pending_advice")
+        self.event("decision", ticket=task["issue"], decision=self.run["decisions"][-1]["id"])
+
+    def work(self, task, worker, role):
         sources = dict(self.sources(task), guide=self.guide("controller-roles.md"),
                        shared_implementation=self.skill("implement"), shared_tdd=self.skill("tdd"),
                        required=task["reviews"][-1]["required"] if task["reviews"] else [],
@@ -325,33 +399,29 @@ class Controller:
         outcomes = ["ready_for_review", "already_satisfied", "advice_requested",
                     "human_input_required", "blocked"]
         while True:
-            result = self.dispatch(role, task, "work", sources, outcomes, handle)
+            if "pending_advice" in task:
+                self.advise(task)
+            if "last_advice" in task:
+                sources["advice"] = task["last_advice"]
+            received = task.get("received_work")
+            if received:
+                self.verify_git(task)
+                require(loop.staged_tree() == received["tree"], "Work changed after its structured result")
+                result = received["result"]
+            else:
+                result = self.dispatch(role, task, "work", sources, outcomes, worker())
+            task.pop("pending_work_result", None)
+            task.pop("work_dispatched", None)
+            task.pop("work_result_needs_reconciliation", None)
+            task.pop("rejected_work", None)
             outcome = result["outcome"]
-            require(loop.all_strings([result["evidence"]]), "Supply applicable Worker evidence")
             if outcome == "advice_requested":
-                require(loop.all_strings([result["question"]]), "Supply a technical question")
-                loop.record(self.run, task, "consult", {"question": result["question"]})
-                self.checkpoint()
                 tree = loop.staged_tree()
-                with tempfile.TemporaryDirectory(prefix="agent-loop-advice-") as workdir:
-                    root = Path(workdir)
-                    self.review_checkout(root, dict(task, state="reviewing", tree=tree))
-                    advice = self.dispatch("advisor", task, "advise", dict(
-                        self.sources(task), cwd=str(root), guide=self.guide("controller-roles.md"),
-                        question=result["question"],
-                    ), ["advice_reported"], cwd=root)
-                require(loop.all_strings([advice["evidence"]]), "Supply the recommendation and evidence")
-                loop.record(self.run, task, "decision", dict(
-                    scope="task", choice="Return advisory recommendation to Worker",
-                    reason=advice["evidence"],
-                ))
-                sources["advice"] = advice["evidence"]
-                self.event("decision", ticket=task["issue"], decision=self.run["decisions"][-1]["id"])
+                loop.record(self.run, task, "consult", {"question": result["question"]})
+                task["pending_advice"] = {"tree": tree, "question": result["question"]}
+                self.checkpoint()
                 continue
             if outcome == "human_input_required":
-                require(loop.all_strings([result["question"]]) and strings(result["alternatives"])
-                        and loop.all_strings([result["consequences"], result["recommendation"]]),
-                        "A human decision requires alternatives, recommendation and consequences")
                 loop.record(self.run, task, "ask", {"question": result["question"]})
                 self.run["exception"] = {k: result[k] for k in (
                     "question", "alternatives", "consequences", "recommendation", "evidence")}
@@ -366,14 +436,29 @@ class Controller:
                 return
             passed, evidence = self.checks(task)
             task["worker_evidence"] = result["evidence"]
-            loop.submit(self.run, task, dict(passed=passed, checks=evidence,
-                                           satisfied=outcome == "already_satisfied"))
+            try:
+                loop.submit(self.run, task, dict(passed=passed, checks=evidence,
+                                                satisfied=outcome == "already_satisfied"))
+            except ValueError:
+                task["rejected_work"] = {"tree": loop.git("write-tree"), "checks_passed": passed}
+                task.pop("received_work", None)
+                self.checkpoint()
+                raise
+            task.pop("received_work", None)
+            task.pop("last_advice", None)
             self.event("verification", ticket=task["issue"], state=task["state"])
             return
 
     def execute_task(self, task):
         role = "integration" if task["issue"] == "final" else "worker"
         handle = None
+
+        def worker():
+            nonlocal handle
+            if handle is None:
+                handle = self.start_host(role, task)
+            return handle
+
         try:
             while self.run.get("active") is task:
                 if task["state"] == "reviewing":
@@ -382,10 +467,8 @@ class Controller:
                 if task["state"] == "exhausted":
                     self.run.update(phase="needs-attention", reason="Required corrections exhausted")
                     return
-                if handle is None:
-                    handle = self.start_host(role, task)
                 if task["state"] == "working":
-                    self.work(task, handle, role)
+                    self.work(task, worker, role)
                     self.checkpoint()
                     continue
                 require(task["state"] == "authorized", "Unexpected task state")
@@ -393,21 +476,21 @@ class Controller:
                     tree=task["tree"], parent=task["start"], ticket=task["issue"],
                     affected=self.run["order"], cwd=str(Path.cwd()),
                     guide=self.guide("controller-roles.md"),
-                ), ["commit_reported", "blocked"], handle)
+                ), ["commit_reported", "blocked"], worker())
                 if report["outcome"] == "blocked":
                     self.verify_git(task)
-                    require(loop.all_strings([report.get("evidence")]), "Explain the commit blocker")
                     raise ValueError(report["evidence"])
                 head = loop.git("rev-parse", "HEAD")
-                require(report.get("commit") == head, "Commit report differs from local HEAD")
                 loop.integrate(self.run, task, head)
-                self.event("integration", ticket=task["issue"], commit=head, tree=task["tree"])
+                self.event("integration_recovered" if report.get("recovered") else "integration",
+                           ticket=task["issue"], commit=head, tree=task["tree"])
         finally:
             if handle:
                 self.close_host(handle[0])
 
     def execute(self):
         run = self.run
+        failure = None
         run.pop("reason", None)
         run.update(process={"pid": os.getpid(), "started": time.time(), "heartbeat": time.time()},
                    epoch=uuid.uuid4().hex, phase="executing")
@@ -452,9 +535,18 @@ class Controller:
             run["phase"] = "interrupted"
             run["reason"] = str(error)
             run["uncertain_stop"] |= bool(run["children"])
+            if isinstance(error, ACPFailure):
+                failure = error.details
+        except Exception as error:
+            run["phase"] = "interrupted"
+            run["reason"] = f"Unexpected Controller error ({type(error).__name__})"
+            run["uncertain_stop"] |= bool(run["children"])
+            failure = {"kind": "unexpected-controller-error"}
         finally:
             run["process"] = None
             stop = {"reason": run["reason"]} if "reason" in run else {}
+            if failure is not None:
+                stop["failure"] = failure
             self.event("controller_stopped", outcome=run["phase"], **stop)
 
 
@@ -468,42 +560,10 @@ def report(run):
             requirements=run["snapshots"],
             warning=WARNING, controls=CONTROLS,
         )
-    events = run["events"]
-    tools = {}
-    usage = {event["session"]: {} for event in events if event["event"] == "session"}
-    for event in events:
-        if event["event"] == "tool":
-            key = event["session"], event["tool"]
-            tool = tools.setdefault(key, {"start": None, "duration": None})
-            if event["status"] in ("pending", "in_progress") and tool["start"] is None:
-                tool["start"] = event["timestamp"]
-            if event["status"] in ("completed", "failed") and tool["duration"] is None:
-                if tool["start"] is not None:
-                    tool["duration"] = event["timestamp"] - tool["start"]
-        if event["event"] == "usage":
-            usage[event["session"]].update({
-                key: event[key] for key in (*COUNTERS.values(), "cost") if key in event
-            })
-    totals = {
-        label: sum(session[field] for session in usage.values())
-        if usage and all(field in session for session in usage.values()) else None
-        for label, field in COUNTERS.items()
-    }
-    cost = None
-    if usage and all("cost" in session for session in usage.values()):
-        costs = [session["cost"] for session in usage.values()]
-        currencies = {entry["currency"] for entry in costs}
-        cost = {currency: sum(e["amount"] for e in costs if e["currency"] == currency)
-                for currency in currencies}
-    result["metrics"] = dict(
-        totals, model_calls=None, assistant_records=None, active_human_seconds=None, cost=cost,
-        elapsed_seconds=events[-1]["timestamp"] - events[0]["timestamp"]
-        if events else None, prompts=run["prompts"],
-        sessions=sum(event["event"] == "session" for event in events),
-        resumed_prompts=sum(event["event"] == "dispatch" and event["resumed"] for event in events),
-        assistant_message_chunks=sum(event["event"] == "assistant_chunk" for event in events),
-        tools=len(tools), tool_durations=[tool["duration"] for tool in tools.values()],
-    )
+        if run["host_mode"] == "opencode":
+            result["command"] = run["argv"]
+            result["warning"] += " OpenCode uses your current environment and permissions without additional isolation."
+    result["metrics"] = observe.metrics(run)
     return result
 
 
@@ -536,27 +596,7 @@ def main():
             and branch not in ("main", "master") and not branch.startswith("-"),
             "Choose a valid Integration Branch")
     common = Path(loop.git("rev-parse", "--git-common-dir")).resolve()
-    folder = common / "agent-loop" / "controller-v1" / digest(branch)
-    if action == "status":
-        run = read(folder / "run.json")
-        result = report(run)
-        if run["phase"] == "executing":
-            age = max(0, time.time() - run["process"]["heartbeat"])
-            result["heartbeat_age_seconds"] = age
-            try:
-                with (folder / "writer.lock").open("a") as writer:
-                    fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                if age > 5:
-                    result["activity"] = "heartbeat-stale"
-                pending = folder / "control.json"
-                if pending.exists():
-                    request = read(pending)
-                    if request["epoch"] == run["epoch"]:
-                        result["control"] = f"{request['action']}-pending"
-            else:
-                result.update(phase="interrupted", uncertain_stop=True, activity="writer-not-running")
-        return result
+    folder = observe.run_folder(observe.run_root(common), branch)
     if action == "pause" or (action == "cancel" and read(folder / "run.json")["phase"] == "executing"):
         return control(folder, action)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -593,6 +633,7 @@ def write(action, branch, path, data):
         loop.git("switch", "-c", branch, run["head"])
     elif action == "resume":
         require(run["phase"] in ("creating", "paused", "interrupted", "executing"), "Run cannot resume")
+        check_repository(run["request"]["repo"])
         require(not run["children"] or all(group_stopped(pid) for pid in run["children"]),
                 "Previous child activity is uncertain")
         require(not (run["uncertain_stop"] or run["phase"] == "executing")
@@ -623,13 +664,35 @@ def write(action, branch, path, data):
             else:
                 revalidate(run, task["issue"])
             controller.verify_git(task)
+            if task["state"] == "authorized" and task.get("commit_dispatched"):
+                require(data.get("confirm_commit_not_applied") is True,
+                        "A commit attempt could not be verified and HEAD is unchanged; inspect hooks and side effects "
+                        "before confirming another attempt")
+                task.pop("commit_dispatched")
             if task["state"] == "working":
-                if data.get("preserve_work") is not True:
-                    loop.clean()
-                if any(e["event"] == "dispatch" and e["ticket"] == task["issue"]
-                       and e["attempt"] == task["attempts"] and e["operation"] == "work"
-                       for e in run["events"]):
-                    loop.record(run, task, "retry", {"reason": "Explicit recovery of interrupted work"})
+                rejected = task.get("rejected_work")
+                if rejected is not None:
+                    tree = loop.staged_tree()
+                    if not rejected["checks_passed"] or tree != rejected["tree"]:
+                        require(data.get("preserve_work") is True,
+                                "Verification rejected the work; stage the correction and explicitly preserve it")
+                        require(tree != rejected["tree"], "Verification rejected this tree; stage the correction first")
+                    task["pending_work_result"] = tree
+                    task["reconciliations"] = task.get("reconciliations", 0) + 1
+                if "work_result_needs_reconciliation" in task:
+                    require(data.get("preserve_work") is True,
+                            "Reconcile and stage incomplete work before requesting its report")
+                    task["pending_work_result"] = loop.staged_tree()
+                if not any(key in task for key in ("received_work", "pending_work_result", "pending_advice")):
+                    if "work_dispatched" in task:
+                        task["pending_work_result"] = loop.staged_tree()
+                    else:
+                        if data.get("preserve_work") is not True:
+                            loop.clean()
+                        if any(e["event"] == "dispatch" and e["ticket"] == task["issue"]
+                               and e["attempt"] == task["attempts"] and e["operation"] == "work"
+                               for e in run["events"]):
+                            loop.record(run, task, "retry", {"reason": "Explicit recovery of interrupted work"})
         if run.get("exception"):
             require(loop.all_strings([data.get("decision")]), "Resolve the pending human decision")
             loop.record(run, task, "decision", dict(scope="task", choice=data["decision"],
@@ -651,7 +714,12 @@ def write(action, branch, path, data):
 
 if __name__ == "__main__":
     try:
+        if len(sys.argv) == 1 or sys.argv[1] in (*observe.ACTIONS, "-h", "--help"):
+            sys.exit(observe.cli(sys.argv[1:]))
         print(json.dumps({"ok": True, **main()}))
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(json.dumps({"ok": False, "error": str(error)}))
+        sys.exit(1)
+    except Exception as error:
+        print(json.dumps({"ok": False, "error": f"Unexpected Controller error ({type(error).__name__})"}))
         sys.exit(1)

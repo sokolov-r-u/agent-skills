@@ -68,8 +68,14 @@ SUCCESS = {"integrated", "satisfied"}
 def clean():
     require(not git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"),
             "Resolve working changes with the user first")
-    for marker in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"):
-        require(not Path(git("rev-parse", "--git-path", marker)).exists(), "Git operation in progress")
+    no_git_operation()
+
+
+def no_git_operation(cwd=None):
+    location = ("-C", str(cwd)) if cwd is not None else ()
+    for marker in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"):
+        path = Path(git(*location, "rev-parse", "--git-path", marker))
+        require(not ((Path(cwd) if cwd is not None else Path.cwd()) / path).exists(), "Git operation in progress")
 
 
 def freeze(data, retain_external=False):
@@ -156,6 +162,7 @@ def summary(run, full=False):
 
 
 def staged_tree():
+    no_git_operation()
     require(not git("ls-files", "--others", "--exclude-standard"), "Untracked changes")
     git("diff", "--quiet", "--ignore-submodules=none")
     return git("write-tree")

@@ -18,11 +18,13 @@ Before returning a final response, check the agreed scope: if any required step 
 
 If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
-### Enter the task worktree before editing
+### Verify the current checkout before editing
 
-Reuse the selected task worktree or create a linked Git worktree from the intended base. Use a dedicated worktree location unless the user specifies a path. Verify it is registered in the source repository's `git worktree list`; do not clone the project or create a new primary checkout.
+Use the Git checkout already open in the current session, including a linked worktree prepared by the user. Do not create a worktree, switch checkouts or branches, or restart the session to implement the task.
 
-Before editing (including tests), continue the conversation with its history in the task worktree. Verify that the session's working directory, Git branch, and the changes shown to the user all correspond to that checkout. Opening or focusing the checkout does not switch the session. If the transition cannot be verified, stop before editing and give the user the exact path and action needed to continue.
+Before editing (including tests), verify the checkout path and checked-out branch against the task. If the user has not specified a checkout or branch, use the current one unless it conflicts with the task or project rules. If the checkout or branch does not match, report the expected and actual path and branch, then wait for the user to confirm where to continue. If the destination is unclear, ask before editing.
+
+Inspect staged, unstaged, and untracked changes before the first edit. Preserve existing changes and keep them separate from the task diff, even when they touch the same files. If you cannot do that or the task requires replacing existing work, stop and ask before editing.
 
 From the verified checkout, announce its path and branch, record the starting revision, then call [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
 

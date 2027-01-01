@@ -1,0 +1,110 @@
+# Python to Pi regression inventory
+
+Baseline: [d03dbcc](https://github.com/sokolov-r-u/agent-skills/commit/d03dbccdef8e8938335e8dea64b0265009dc73c7). One row per Python test method. Append any tests added after this revision. Preserve test variants and failure semantics when consolidating cases.
+
+Track the port in [#72](https://github.com/sokolov-r-u/agent-skills/issues/72). Pending cases block retirement under the [release gate (#74)](https://github.com/sokolov-r-u/agent-skills/issues/74). Record **Ported** with a passing TypeScript test, **Replaced** with equivalent evidence and the changed boundary, or **Obsolete** with a specific rationale. Transport details can expire while the safety property remains. No host-specific failure counts as covered by a happy path.
+
+## `tests/test_agent_loop.py`
+
+| Source method | Coverage area | Status | Test or rationale |
+| --- | --- | --- | --- |
+| [`test_doctor_checks_installation_and_host`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L61) | Installation and role readiness | Pending | — |
+| [`test_incomplete_installation`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L68) | Installation and role readiness | Pending | — |
+| [`test_empty_installed_skill`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L72) | Installation and role readiness | Pending | — |
+| [`test_missing_tracker_helper_reports_structured_error`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L77) | Installation and role readiness | Pending | — |
+| [`test_plan_rejects_role_list_with_structured_error`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L104) | Plan and dependencies | Pending | — |
+| [`test_cycle`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L110) | Plan and dependencies | Pending | — |
+| [`test_external_blocker`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L116) | Plan and dependencies | Pending | — |
+| [`test_reopened_textual_blocker`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L122) | Plan and dependencies | Pending | — |
+| [`test_policy_requires_opt_in`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L139) | Plan and dependencies | Pending | — |
+| [`test_approval_is_bound_to_ordered_plan`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L145) | Plan and dependencies | Pending | — |
+| [`test_approved_order`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L153) | Plan and dependencies | Pending | — |
+| [`test_parent_snapshot`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L158) | Plan and dependencies | Pending | — |
+| [`test_exclusive_ownership`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L163) | Ownership and delivery | Pending | — |
+| [`test_delivery`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L178) | Ownership and delivery | Pending | — |
+| [`test_review_requires_test_assessment`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L206) | Ownership and delivery | Pending | — |
+| [`test_interruption_after_commit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L212) | Interruption and recovery | Pending | — |
+| [`test_new_supervisor_recovers_working_task_after_host_limit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L225) | Interruption and recovery | Pending | — |
+| [`test_missing_ticket_reference`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L244) | Source identity | Pending | — |
+| [`test_qualified_ticket_reference_must_match_repository`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L252) | Source identity | Pending | — |
+| [`test_retry_limit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L262) | Limits and escalation | Pending | — |
+| [`test_consultation_budget`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L268) | Limits and escalation | Pending | — |
+| [`test_escalation_limit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L277) | Limits and escalation | Pending | — |
+| [`test_partial_run_after_integration_correction`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L284) | Integration and workspace safety | Pending | — |
+| [`test_refuse_dirty_work`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L303) | Integration and workspace safety | Pending | — |
+| [`test_changed_sources_before_branch_creation`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L312) | Integration and workspace safety | Pending | — |
+| [`test_reject_edited_installation`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L320) | Installation integrity | Pending | — |
+| [`test_development_copy_cannot_change_installed_instructions`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L327) | Installation integrity | Pending | — |
+| [`test_stale_review`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L337) | Review gates | Pending | — |
+| [`test_review_exhaustion`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L347) | Review gates | Pending | — |
+| [`test_failed_final_verification_needs_reviewed_correction`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_agent_loop.py#L356) | Review gates | Pending | — |
+
+## `tests/test_controller.py`
+
+| Source method | Coverage area | Status | Test or rationale |
+| --- | --- | --- | --- |
+| [`test_terminal_discovery_and_selection_across_worktrees`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L76) | Pi status and inspection | Pending | — |
+| [`test_terminal_rejects_a_selector_matching_distinct_run_ids_and_branches`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L110) | Pi status and inspection | Pending | — |
+| [`test_terminal_reads_report_measured_and_unknown_usage_without_leaking_evidence`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L124) | Pi status and inspection | Pending | — |
+| [`test_terminal_metrics_distinguish_missing_identifiers_from_no_events`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L184) | Pi status and inspection | Pending | — |
+| [`test_terminal_metrics_require_usage_for_the_latest_dispatch_of_a_reused_session`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L219) | Pi status and inspection | Pending | — |
+| [`test_terminal_metrics_do_not_report_partial_dispatch_history_as_run_totals`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L243) | Pi status and inspection | Pending | — |
+| [`test_terminal_logs_keep_available_records_without_totals_for_event_gaps`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L263) | Pi status and inspection | Pending | — |
+| [`test_terminal_preserves_last_progress_around_an_incomplete_event`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L287) | Pi status and inspection | Pending | — |
+| [`test_terminal_omits_unusable_event_names_and_leaves_history_totals_unknown`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L311) | Pi status and inspection | Pending | — |
+| [`test_interrupted_status_shows_last_recorded_children_without_changing_ownership`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L336) | Pi status and inspection | Pending | — |
+| [`test_incomplete_checkpoint_and_stale_heartbeat_are_reported_without_claiming_liveness`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L358) | Pi status and inspection | Pending | — |
+| [`test_terminal_status_marks_missing_approved_tickets_unknown`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L384) | Pi status and inspection | Pending | — |
+| [`test_watch_during_atomic_checkpoints_and_watch_exit_leave_execution_alone`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L403) | Pi status and inspection | Pending | — |
+| [`test_stopping_watch_while_controller_is_running_does_not_send_control`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L438) | Pi status and inspection | Pending | — |
+| [`test_digest_refusal_and_reviewed_delivery`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L459) | Approval and entry | Pending | — |
+| [`test_installed_skill_default_entry`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L493) | Approval and entry | Pending | — |
+| [`test_linked_worktree_keeps_main_checkout_and_shared_remote`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L523) | Worktree and plan checks | Pending | — |
+| [`test_opencode_requires_explicit_budget_and_matching_remote`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L539) | Worktree and plan checks | Pending | — |
+| [`test_corrected_ticket_order_and_cross_ticket_fix`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L561) | Sequential delivery and review | Pending | — |
+| [`test_required_ticket_correction_reuses_worker_and_reviews_fresh`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L573) | Sequential delivery and review | Pending | — |
+| [`test_external_blocker_leaves_independent_ticket_eligible`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L584) | Sequential delivery and review | Pending | — |
+| [`test_satisfied_ticket_needs_no_commit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L596) | Sequential delivery and review | Pending | — |
+| [`test_final_verification_failure_requires_reviewed_correction`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L603) | Sequential delivery and review | Pending | — |
+| [`test_unsolicited_permission_denied`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L622) | Tool authorization and results | Pending | — |
+| [`test_stale_report_rejected`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L625) | Tool authorization and results | Pending | — |
+| [`test_malformed_report_rejected`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L628) | Tool authorization and results | Pending | — |
+| [`test_missing_structured_review_retries_only_the_failed_axis_and_completes`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L636) | Tool authorization and results | Pending | — |
+| [`test_repeated_missing_structured_review_interrupts_without_authorizing_commit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L651) | Tool authorization and results | Pending | — |
+| [`test_reviewer_corrects_rejected_tool_arguments_in_the_same_turn`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L668) | Tool authorization and results | Pending | — |
+| [`test_structured_run_all_roles_without_assistant_text`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L678) | Tool authorization and results | Pending | — |
+| [`test_lost_work_result_requests_only_a_report_and_preserves_implementation`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L695) | Report recovery and Git evidence | Pending | — |
+| [`test_report_retry_cannot_exceed_approved_prompt_cap`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L706) | Report recovery and Git evidence | Pending | — |
+| [`test_commit_is_reconciled_when_its_structured_result_is_lost`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L714) | Report recovery and Git evidence | Pending | — |
+| [`test_missing_commit_result_with_unchanged_head_requires_reconciliation`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L725) | Report recovery and Git evidence | Pending | — |
+| [`test_in_progress_git_operation_prevents_a_report_retry`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L735) | Report recovery and Git evidence | Pending | — |
+| [`test_in_progress_git_operation_in_review_copy_prevents_retry`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L743) | Report recovery and Git evidence | Pending | — |
+| [`test_checked_correction_after_rejected_work_requires_only_a_new_report`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L752) | Report recovery and Git evidence | Pending | — |
+| [`test_outcome_rejected_by_git_can_be_corrected_without_replaying_work`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L770) | Report recovery and Git evidence | Pending | — |
+| [`test_structured_human_decision_round_trip`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L784) | Decisions | Pending | — |
+| [`test_missing_tool_is_reported_without_spending_a_prompt`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L793) | Pi session and tool failures | Pending | — |
+| [`test_tool_crash_preserves_state_without_an_automatic_retry`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L800) | Pi session and tool failures | Pending | — |
+| [`test_invalid_acp_envelope_is_reported_as_an_interruption`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L814) | Pi session and tool failures | Pending | — |
+| [`test_quota_during_spec_review_preserves_work_without_retry`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L827) | Pi session and tool failures | Pending | — |
+| [`test_unknown_host_error_keeps_safe_diagnostics`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L853) | Pi session and tool failures | Pending | — |
+| [`test_out_of_phase_commit_report_rejected`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L866) | Phase and evidence validation | Pending | — |
+| [`test_array_review_evidence_interrupts_without_authorizing_commit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L869) | Phase and evidence validation | Pending | — |
+| [`test_missing_review_evidence_interrupts`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L882) | Phase and evidence validation | Pending | — |
+| [`test_blank_review_evidence_interrupts`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L885) | Phase and evidence validation | Pending | — |
+| [`test_malformed_final_review_evidence_does_not_verify_integration`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L888) | Phase and evidence validation | Pending | — |
+| [`test_fixture_path_refuses_other_acp_host`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L900) | Fixture isolation and timeouts | Pending | — |
+| [`test_fixture_plan_refuses_external_command_before_launch`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L907) | Fixture isolation and timeouts | Pending | — |
+| [`test_timeout_bounds_write_when_acp_stops_reading`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L915) | Fixture isolation and timeouts | Pending | — |
+| [`test_unavailable_assignment_never_prompts`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L924) | Dispatch and recovery | Pending | — |
+| [`test_disconnect_does_not_authorize_progress`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L931) | Dispatch and recovery | Pending | — |
+| [`test_disconnect_after_authorized_commit_recovers_once`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L934) | Dispatch and recovery | Pending | — |
+| [`test_final_correction_does_not_repeat_after_commit_recovery`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L946) | Dispatch and recovery | Pending | — |
+| [`test_commit_on_other_branch_does_not_count_as_integrated`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L961) | Git and correction gates | Pending | — |
+| [`test_commit_blocker_keeps_the_reviewed_tree_for_recovery`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L969) | Git and correction gates | Pending | — |
+| [`test_worker_blocker_with_unfinished_edits_preserves_the_reason_and_work`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L981) | Git and correction gates | Pending | — |
+| [`test_required_fixes_exhausted_needs_attention`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L999) | Git and correction gates | Pending | — |
+| [`test_pause_revokes_submitted_result_and_resume_only_requests_its_report`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L1031) | Pi pause, resume and stop | Pending | — |
+| [`test_cancel_revokes_submitted_result_without_authorizing_progress`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L1045) | Pi pause, resume and stop | Pending | — |
+| [`test_pause_resume_and_observer_leave_single_commit`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L1062) | Pi pause, resume and stop | Pending | — |
+| [`test_resume_rechecks_approved_requirements`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L1089) | Pi pause, resume and stop | Pending | — |
+| [`test_cancellation_keeps_edits_without_resuming`](https://github.com/sokolov-r-u/agent-skills/blob/d03dbccdef8e8938335e8dea64b0265009dc73c7/tests/test_controller.py#L1100) | Pi pause, resume and stop | Pending | — |

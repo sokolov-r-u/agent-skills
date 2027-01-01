@@ -18,7 +18,7 @@ Before returning a final response, check the agreed scope: if any required step 
 
 If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
-Record the starting revision before making implementation changes. Call the Skill tool with [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
+Before the first edit (including tests), use the task worktree selected by the user or create one with a task branch from the intended base and open it as the active workspace. If you cannot switch the user-visible workspace, instead create and check out the task branch in the current checkout only if it is clean. If it is dirty, leave it untouched and agree where the user will review the diff before editing. Announce the selected path and branch, record the starting revision there, then call [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
 
 For a structural change that must preserve behavior, run focused checks through the existing interfaces before editing and rerun the same checks afterward.
 
@@ -30,4 +30,4 @@ Then call [code-review](../code-review/SKILL.md) for a full review. Pass the fix
 
 Address confirmed findings that require changes and rerun affected checks. If review fixes were made, call code-review once more in follow-up mode. Pass the same fixed point, spec, and project standards, along with the findings and updated working-tree diff. Report any required findings that remain open.
 
-By default, leave the reviewed changes in the working tree and report the task scope and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md) with the task scope and verification results.
+By default, leave the reviewed changes in the working tree and report the task scope and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md) with the worktree path, branch, task scope, and verification results.

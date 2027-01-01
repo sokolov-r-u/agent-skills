@@ -1,4 +1,31 @@
-# Native Pi Agent Loop feasibility fixture
+# Native Pi Agent Loop
+
+## Sequential Controller migration (#72)
+
+`native.ts` exposes `createNativeAgentLoop` for the Pi window owner. The caller supplies the installed SDK runtime, an installation fingerprint, and a read-only tracker adapter. The tracker supplies resolved ticket and linked-spec IDs, blockers, and complete issue snapshots; `plan.ts` freezes those inputs and the latest Agent Brief. The Controller does not register a slash command or a model-callable launch tool. Wiring the interactive entry, tracker resolution UI, and revised-plan approval is [#73](https://github.com/sokolov-r-u/agent-skills/issues/73).
+
+A Run needs an exact plan digest to start or resume. It uses a dedicated linked worktree, in-memory SDK role sessions and native v1 checkpoints in a private SQLite database in the Git common directory. A live owner prevents another Controller from dispatching. Only the Controller can advance the Integration Branch: it checks the index against the reviewed tree, journals the exact commit object, and advances the ref with a compare-and-swap. Recovery verifies that exact object, not just its subject. Neither Python checkpoints nor Python runtime code are used. Pause/stop revoke assignment tools immediately and request SDK cancellation. A stalled prompt cannot retain the lease or submit late changes through fenced tools. Verification processes are stopped separately. If the OS does not confirm that a verification process group exited, its checkpoint blocks further Runs in the repository until the group disappears. A developer can explicitly adopt a staged interrupted candidate by supplying its exact tree to `resume`; this only permits report-only recovery and does not carry review approval to the new tree.
+
+The SDK roles can read tracked Git snapshots; only an active Worker can stage regular text edits, request review or consult the Advisor. Report-only Workers and reviewers cannot mutate the candidate. Approved verification commands run as explicit argv, not model-generated shell commands. These controls are not an OS sandbox for approved commands, the installed Pi runtime or other local processes. SDK dispatch counts and elapsed-time limits are enforced separately from provider usage, which is currently unmeasured. Use disposable offline inputs; live evaluation requires separate approval. This is not a release or installation gate.
+
+Run the Controller tests with Node 22.19+ and Git on a Unix host:
+
+```sh
+node --test extensions/agent-loop/controller.test.ts
+```
+
+To additionally typecheck and exercise real Pi 1.12.0 SDK sessions with the offline faux provider, use the development-only dependencies:
+
+```sh
+cd extensions/agent-loop
+npm install --ignore-scripts --no-package-lock
+npm run typecheck
+npm test
+```
+
+See the [regression inventory](../../docs/agents/agent-loop-test-inventory.md) for what the tests replace and what remains pending. The Python Controller, its test suite and the independent feasibility fixture below remain comparison material.
+
+## Feasibility fixture (#71)
 
 [#71](https://github.com/sokolov-r-u/agent-skills/issues/71) — **Go for an incremental offline port on Pi 1.12.0, under the clarified invocation requirement. Not a release decision.** The developer invokes `/agent-loop` to prepare a plan; the agent does not choose Agent Loop as part of ordinary work. The native fixture has no launch tool or automatic dispatch and starts Workers only after plan approval. It does not claim to authenticate the origin of a registered slash command. Accidental invocation in a real agent installation is deferred to later use.
 

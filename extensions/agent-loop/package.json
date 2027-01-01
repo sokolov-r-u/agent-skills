@@ -1,0 +1,16 @@
+{
+  "name": "agent-loop-native-dev",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test": "PI_OFFLINE=1 node --test controller.test.ts native.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3"
+  }
+}

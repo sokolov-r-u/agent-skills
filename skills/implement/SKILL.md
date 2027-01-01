@@ -18,7 +18,13 @@ Before returning a final response, check the agreed scope: if any required step 
 
 If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
-Before the first edit (including tests), use the task worktree selected by the user or create one with a task branch from the intended base and open it as the active workspace. If you cannot switch the user-visible workspace, instead create and check out the task branch in the current checkout only if it is clean. If it is dirty, leave it untouched and agree where the user will review the diff before editing. Announce the selected path and branch, record the starting revision there, then call [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
+### Enter the task worktree before editing
+
+Reuse the selected task worktree or create a linked Git worktree from the intended base. Use a dedicated worktree location unless the user specifies a path. Verify it is registered in the source repository's `git worktree list`; do not clone the project or create a new primary checkout.
+
+Before editing (including tests), continue the conversation with its history in the task worktree. Verify that the session's working directory, Git branch, and the changes shown to the user all correspond to that checkout. Opening or focusing the checkout does not switch the session. If the transition cannot be verified, stop before editing and give the user the exact path and action needed to continue.
+
+From the verified checkout, announce its path and branch, record the starting revision, then call [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.
 
 For a structural change that must preserve behavior, run focused checks through the existing interfaces before editing and rerun the same checks afterward.
 
@@ -30,4 +36,4 @@ Then call [code-review](../code-review/SKILL.md) for a full review. Pass the fix
 
 Address confirmed findings that require changes and rerun affected checks. If review fixes were made, call code-review once more in follow-up mode. Pass the same fixed point, spec, and project standards, along with the findings and updated working-tree diff. Report any required findings that remain open.
 
-By default, leave the reviewed changes in the working tree and report the task scope and verification results. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md) with the worktree path, branch, task scope, and verification results.
+By default, leave the reviewed changes in the working tree and report the task scope and verification results. For ticket work, match each acceptance criterion to evidence and report any unmet or unverified requirement; do not present partial work as ticket completion. For an explicitly requested PR, hand off to [pr](../pr/SKILL.md) with the worktree path, branch, intended closing issues, and acceptance evidence.

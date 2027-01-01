@@ -10,6 +10,12 @@ Implement the work described by the user in the spec or tickets.
 
 When explicitly assigned work by an Agent Loop Controller or bootstrap Supervisor, use the supplied frozen ticket, discussion, Agent Brief and linked spec. Follow the supplied Worker protocol for questions and reports. Stop after staging and inspecting the intended changes and return verification evidence for centralized review. The Controller or Supervisor dispatches the reviewers and returns required findings for correction and re-verification. Commit only the approved tree on express authorization. Never publish. All other invocations follow the standalone workflow below.
 
+## Standalone execution
+
+Carry the task through implementation, verification, review, and delivery in the same run. A plan, a progress update, a completed phase, or an answer to a clarification is not a handoff. If the user's reply resolves a blocker and leaves the task active, acknowledge it briefly and take the next concrete action in the same turn. Do not end a turn by only promising a runnable next step.
+
+Before returning a final response, check the agreed scope: if any required step is still runnable, do it. Pause only if the user requests it or the remaining work requires a decision, permission, or access you cannot obtain yourself. Finish any independent in-scope work first, then state the exact blocker and the smallest input needed to resume. Keep existing approval boundaries; do not launch Agent Loop to continue standalone work.
+
 If the user passes a ticket reference, fetch its body, comments, and linked spec from the issue tracker and state its title before starting. Use the latest agent brief from triage as the implementation specification when present. If the reference is ambiguous, ask.
 
 Record the starting revision before making implementation changes. Call the Skill tool with [tdd](../tdd/SKILL.md) where possible, at pre-agreed seams.

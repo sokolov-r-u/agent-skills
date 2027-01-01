@@ -11,4 +11,4 @@ The [upstream MIT license](https://github.com/mattpocock/skills/blob/8497ce434ab
 
 For behavior-preserving structural changes, the local skill requires focused checks before and after the edit.
 
-The local supervised mode delegates review dispatch and commit authorization to Agent Loop. The standalone workflow defines when to keep working after progress updates and clarifications and when to pause, without starting Agent Loop.
+The local supervised mode delegates review dispatch and commit authorization to Agent Loop. The standalone workflow defines when to keep working after progress updates and clarifications and when to pause, without starting Agent Loop. Standalone implementation uses the current checkout without creating a worktree, switching branches, or migrating the session. It verifies the destination and checks for existing changes before editing.

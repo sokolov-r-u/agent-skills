@@ -36,7 +36,7 @@ test('native Pi sessions exercise allowlists, assignment tools and Git delivery 
     const a: Assignment = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
     const args = { id: a.id, role: a.role, ticket: a.ticket, mode: a.mode, tree: a.tree };
     const worker = a.role === 'worker';
-    const allowed = worker ? [...baseTools, 'ask_advisor', 'request_review', 'stage_text'] : baseTools;
+    const allowed = worker ? [...baseTools, 'ask_advisor', 'record_decision', 'request_review', 'stage_text'] : baseTools;
     assert.deepEqual(getCurrentTools(messages).map(t => t.name).sort(), [...allowed].sort());
     seen.add(a.role);
     if (a.role === 'standards') assert.match(getCurrentSystemPrompt(messages), /Discover the project coding standards/);
@@ -44,18 +44,33 @@ test('native Pi sessions exercise allowlists, assignment tools and Git delivery 
     const turn = counts.get(a.id) ?? 0;
     counts.set(a.id, turn + 1);
     const last = messages.at(-1);
+    const alternatives = ['Read the frozen candidate', 'Inspect the base'];
+    const batch = { ...args, category: 'technical', questions: ['How to verify?'], evidence: 'Frozen requirement',
+      alternatives, recommendation: alternatives[0], consequences: 'Checks the new tree' };
     if (worker) {
-      if (turn === 0) return fauxAssistantMessage(fauxToolCall('ask_advisor', { ...args, question: 'How to verify?' }));
+      if (turn === 0) return fauxAssistantMessage(fauxToolCall('ask_advisor', { ...batch, questions: [42] }));
       if (turn === 1) {
-        assert.ok(last?.role === 'toolResult');
-        assert.equal(contentText(last.content), 'Read the frozen candidate');
+        assert.ok(last?.role === 'toolResult' && last.isError, 'SDK must reject malformed raw consultation evidence');
+        return fauxAssistantMessage(fauxToolCall('ask_advisor', batch));
+      }
+      if (turn === 2) {
+        assert.ok(last?.role === 'toolResult' && !last.isError);
+        const advice = JSON.parse(contentText(last.content));
+        assert.equal(advice.advice.recommendation, 'Read the frozen candidate');
+        return fauxAssistantMessage(fauxToolCall('record_decision', { ...args, consultationId: advice.id, choice: alternatives[0],
+          alternatives, evidence: 'Matches the fixture', consequences: 'Check the file', outcome: 'Fixture check chosen', affectedTickets: [1] }));
+      }
+      if (turn === 3) {
+        assert.ok(last?.role === 'toolResult' && !last.isError);
         return fauxAssistantMessage(fauxToolCall('stage_text', { path: 'fixture.txt', content: 'synthetic\n' }));
       }
-      if (turn === 2) return fauxAssistantMessage(fauxToolCall('request_review', { ...args, outcome: 'ready', evidence: 'staged' }));
+      if (turn === 4) return fauxAssistantMessage(fauxToolCall('request_review', { ...args, outcome: 'ready', evidence: 'staged' }));
       assert.ok(last?.role === 'toolResult');
       assert.equal(contentText(last.content), '[]');
     } else if (turn === 0 && a.role === 'advisor') {
-      return fauxAssistantMessage(fauxToolCall('submit_result', { ...args, outcome: 'advised', evidence: 'Read the frozen candidate' }));
+      assert.deepEqual(a.advisory?.consultation.request.questions, ['How to verify?']);
+      return fauxAssistantMessage(fauxToolCall('submit_result', { ...args, outcome: 'advised', evidence: 'Frozen requirement',
+        recommendation: alternatives[0], alternatives, consequences: 'Checks the new tree' }));
     } else if (turn === 0) {
       return fauxAssistantMessage(fauxToolCall('read_text', { path: 'fixture.txt' }));
     } else if (turn === 1 && a.role !== 'advisor') {

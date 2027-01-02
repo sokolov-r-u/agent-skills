@@ -5,24 +5,27 @@ import { git, Repository } from './repository.ts';
 import { groupAlive, runChecks, type CheckResult } from './verification.ts';
 import { parseReport, type Mode, type Report } from './report.ts';
 import { bounded, until } from './deadline.ts';
+import { parseAsk, parseChoice, resolutionAlternatives, type AdviceReply, type Choice, type Consultation, type ConsultationRequest, type Resolution, type Ticket } from './advisor.ts';
 
 export type { Request, Source } from './plan.ts';
-type Ticket = number | 'final';
 type Axis = 'standards' | 'spec';
 type Binding = { id: string; role: Role; ticket: Ticket; mode: Mode; tree: string };
 export type Assignment = Binding & {
   cwd: string; base: string; head: string; round: number; sources: Source[]; findings: string[]; checks: CheckResult[];
-  decisions: Decision[]; prior: Outcome[]; question?: string;
+  decisions: Decision[]; prior: Outcome[];
+  consultations?: Consultation[];
+  advisory?: { consultation: Consultation; history: Consultation[]; choices: WorkerChoice[] };
 };
 export type AssignmentTools = {
   submit(value: unknown): void;
-  askAdvisor?(value: unknown): Promise<string>;
+  askAdvisor?(value: unknown): Promise<AdviceReply>;
+  recordDecision?(value: unknown): void;
   requestReview?(value: unknown): Promise<string[]>;
-  changeCandidate?(edit: () => void): void;
+  changeCandidate?(edit?: () => void): void;
 };
 export type Session = {
   id: string;
-  prepare?(mode: Mode): string[];
+  prepare?(mode: Mode, tools: AssignmentTools): string[];
   prompt(assignment: Assignment, tools: AssignmentTools, signal: AbortSignal): Promise<void>;
   contextPercent(): number | null;
   close(): void | Promise<void>;
@@ -38,12 +41,15 @@ export type Host = {
 
 type Decision = { id: string; ticket: Ticket; choice: string; reason: string; scope: 'task'; evidence: string;
   question?: string; alternatives?: string[]; consequences?: string; recommendation?: string };
+type WorkerChoice = { ticket: Ticket; resolution: Resolution };
+type DeveloperQuestion = { id: string; text: string; alternatives: string[]; evidence: string; consequences: string; recommendation: string;
+  requiresReplan?: boolean; consultationId?: string };
 type Outcome = { ticket: Ticket; state: 'integrated' | 'satisfied' | 'blocked' | 'verified'; commit?: string; reason?: string };
 type Active = {
   ticket: Ticket; corrections: number; findings: string[]; consultations: number; questions: number;
   checks: CheckResult[]; reports: Partial<Record<Axis, Report>>; stage: 'work' | 'review' | 'commit';
   started: boolean; candidate?: string; tree?: string; work?: Report; subject?: string; commit?: string;
-  question?: { id: string; text: string; alternatives: string[]; evidence: string; consequences: string; recommendation: string };
+  question?: DeveloperQuestion;
   retries: Partial<Record<Role, number>>; preflight?: boolean; pendingReview?: Partial<Record<Axis, boolean>>;
   sealed?: { report: Report; tree: string };
 };
@@ -51,6 +57,7 @@ type Phase = 'creating' | 'running' | 'paused' | 'stopped' | 'interrupted' | 'ne
 type State = {
   version: 1; plan: Plan; phase: Phase; head: string; prompts: number; deadline: number;
   outcomes: Outcome[]; decisions: Decision[]; active?: Active; failures: number; reason?: string; checkGroup?: number;
+  consultationLog?: Consultation[]; workerChoices?: WorkerChoice[];
   evidence: Array<{ ticket: Ticket; tree: string; checks: CheckResult[]; reports: Active['reports']; work?: Report }>;
   integratedVerification?: { commit: string; checks: CheckResult[] };
   dispatches: Array<{ assignment: Binding; session: string; tools: string[]; context: number | null }>;
@@ -121,12 +128,22 @@ export class AgentLoop {
       }
       const question = state.active?.question;
       if (question && state.active) {
+        ensure(!question.requiresReplan, 'This decision requires a revised approved plan; the current plan cannot resume');
         ensure(decision?.id === question.id && question.alternatives.includes(decision.choice) && text(decision.reason),
           'Supply a matching developer decision from the recorded alternatives');
         this.repo.where(state.plan, state.head);
         ensure(this.repo.tree(state.plan.request.worktree) === state.active.candidate, 'Candidate changed while waiting for decision');
         state.decisions.push({ ...decision, ticket: state.active.ticket, scope: 'task', evidence: question.evidence,
           question: question.text, alternatives: question.alternatives, consequences: question.consequences, recommendation: question.recommendation });
+        const consultation = state.consultationLog?.find(c => c.id === question.consultationId);
+        if (consultation) {
+          const tree = state.active.candidate;
+          ensure(tree, 'Developer decision has no bound candidate');
+          consultation.resolution = { by: 'developer', choice: decision.choice, evidence: decision.reason,
+            ...resolutionAlternatives(decision.choice, question.alternatives),
+            consequences: question.consequences, outcome: 'Developer decision recorded',
+            tree, affectedTickets: affectedScope(state.plan, state.active.ticket) };
+        }
         delete state.active.question;
         delete state.active.candidate;
         state.active.started = false;
@@ -213,6 +230,7 @@ type Save = (state: State) => void;
 type Control = { abort: AbortController; requested?: 'paused' | 'stopped' | 'interrupted'; persistStop?: () => void };
 class RunFault extends Error {}
 class MissingResult extends RunFault {}
+class SessionFault extends RunFault {}
 class ReviewInterrupted extends RunFault {}
 function markStopped(state: State, reason?: string) {
   state.phase = 'stopped';
@@ -222,6 +240,8 @@ function guard(condition: unknown, reason: string): asserts condition {
   if (!condition) throw new RunFault(reason);
 }
 const success = (outcome: Outcome) => outcome.state === 'integrated' || outcome.state === 'satisfied';
+const affectedScope = (plan: Plan, ticket: Ticket) => ticket === 'final' ? plan.order : [ticket];
+const requestsDecision = (report?: Report) => report?.outcome === 'decision' || report?.outcome === 'dispute' || report?.outcome === 'plan_change';
 
 class SequentialRun {
   private readonly workers = new Map<string, Session>();
@@ -320,21 +340,22 @@ class SequentialRun {
     }
     return order.map(n => this.plan.sources[n]);
   }
-  private async prompt(session: Session, role: Role, mode: Mode, active: Active, tree: string, question?: string) {
+  private async prompt(session: Session, role: Role, mode: Mode, active: Active, tree: string, advisory?: Assignment['advisory']) {
     guard(this.state.prompts < this.limits.prompts, 'Approved prompt cap exhausted');
     this.signal.throwIfAborted();
     const binding = { id: randomUUID(), role, ticket: active.ticket, mode, tree };
     const assignment: Assignment = { ...binding, cwd: this.cwd, head: this.state.head,
       base: active.ticket === 'final' ? this.plan.request.base : this.state.head,
       round: active.corrections, sources: this.sources(active.ticket), findings: role === 'worker' ? active.findings : [], checks: active.checks,
-      decisions: this.state.decisions.filter(d => d.ticket === active.ticket), prior: this.state.outcomes, question };
+      decisions: this.state.decisions.filter(d => d.ticket === active.ticket), prior: this.state.outcomes, advisory,
+      consultations: role === 'worker' ? this.state.consultationLog?.filter(c => c.ticket === active.ticket) : undefined };
     let result: Report | undefined;
     let submittedTree: string | undefined;
     let requestedReview = false;
     let nested: Promise<unknown> | undefined;
     let current = true;
     const live = (value: unknown) => {
-      guard(current && !this.signal.aborted && this.state.active === active && object(value)
+      guard(current && !this.signal.aborted && this.state.active === active && !active.question && object(value)
         && Object.entries(binding).every(([key, expected]) => value[key] === expected), 'Stale or malformed assignment binding');
       return value;
     };
@@ -343,12 +364,17 @@ class SequentialRun {
       guard(!result && !nested && !requestedReview, 'Assignment already submitted or consultation in progress');
       const report = parseReport(mode, args);
       guard(report, 'Malformed structured result');
+      if (report.outcome === 'dispute') this.boundDispute(active, report.consultationId);
+      if (role === 'worker' && !requestsDecision(report)) this.requireResolution(active);
       this.repo.where(this.plan, this.state.head);
       const snapshot = report.outcome === 'blocked' ? undefined : this.repo.tree(this.cwd);
       if (mode !== 'work') guard((snapshot ?? this.repo.tree(this.cwd)) === tree, 'Assignment changed its bound tree');
       if (mode === 'work' || mode === 'report-only') {
         if (snapshot) active.candidate = snapshot;
-        this.checkpoint();
+        if (report.outcome === 'plan_change') {
+          // Persist the authorization fence before returning to Pi: the rest of the prompt can fail.
+          this.pauseForDecision(active, report, undefined, true);
+        } else this.checkpoint();
       }
       submittedTree = snapshot;
       result = report;
@@ -356,26 +382,40 @@ class SequentialRun {
     const tools: AssignmentTools = { submit };
     if (mode === 'work') {
       tools.changeCandidate = edit => {
-        guard(current && !this.signal.aborted && this.state.active === active && !result && !nested && !requestedReview,
+        guard(current && !this.signal.aborted && this.state.active === active && !active.question && !result && !nested && !requestedReview,
           'No edits authorized for this assignment');
-        this.repo.where(this.plan, this.state.head);
-        guard(this.repo.tree(this.cwd) === (active.candidate ?? tree), 'Candidate changed outside the Worker');
+        this.candidate(active, tree);
+        if (!edit) return;
+        const pending = this.unresolved(active);
+        guard(!pending || pending.advice, 'Candidate is bound until pending Advisor advice arrives or the developer decides');
         edit();
         active.candidate = this.repo.tree(this.cwd);
         this.checkpoint();
       };
+    }
+    if (mode === 'work' || (mode === 'report-only' && this.unresolved(active))) {
       tools.askAdvisor = async value => {
-        const args = live(value);
-        guard(!result && !nested && !requestedReview && text(args.question), 'Consultation is not available');
-        const pending = this.advise(active, args.question);
+        const request = parseAsk(live(value));
+        guard(!result && !nested && !requestedReview && request, 'Consultation is not available or the batch is malformed');
+        guard(mode === 'work' || 'consultationId' in request, 'Cannot start a consultation in report-only mode');
+        const pending = this.advise(active, tree, request);
         nested = pending;
         try { return await pending; } finally { nested = undefined; }
       };
+      tools.recordDecision = value => {
+        const decision = parseChoice(live(value));
+        guard(!result && !nested && !requestedReview && decision, 'Malformed or unavailable decision');
+        guard(mode === 'work' || decision.consultationId, 'Cannot record a new choice in report-only mode');
+        this.recordChoice(active, tree, decision);
+      };
+    }
+    if (mode === 'work') {
       tools.requestReview = async value => {
         const args = live(value);
         guard(!result && !nested && !requestedReview && ['ready', 'satisfied'].includes(String(args.outcome)), 'Review is not available');
         const report = parseReport('requestReview', args);
         guard(report, 'Malformed structured review request');
+        this.requireResolution(active);
         this.repo.where(this.plan, this.state.head);
         const candidate = this.repo.tree(this.cwd);
         this.verifyOutcome(active, report, candidate);
@@ -396,8 +436,8 @@ class SequentialRun {
       };
     }
     let permissions: string[];
-    try { permissions = session.prepare?.(mode) ?? Object.keys(tools); }
-    catch { throw new RunFault(`Pi ${role} tools unavailable; no prompt sent`); }
+    try { permissions = session.prepare?.(mode, tools) ?? Object.keys(tools); }
+    catch { throw new SessionFault(`Pi ${role} tools unavailable; no prompt sent`); }
     const context = session.contextPercent();
     const input = structuredClone(assignment);
     try {
@@ -416,10 +456,11 @@ class SequentialRun {
       });
     } catch (error) {
       this.signal.throwIfAborted();
-      throw error instanceof RunFault ? error : new RunFault(`Pi ${role} prompt failed; edits preserved`);
+      throw error instanceof RunFault ? error : new SessionFault(`Pi ${role} prompt failed; edits preserved`);
     }
     finally { current = false; if (nested) await Promise.allSettled([nested]); }
-    if (role === 'worker' && this.nestedFailure) throw this.nestedFailure;
+    if (role === 'worker' && active.question) throw new RunFault('Developer decision required');
+    if (role === 'worker' && this.nestedFailure && !requestsDecision(result)) throw this.nestedFailure;
     this.signal.throwIfAborted();
     if (!result) throw new MissingResult(`Pi ${role} returned no accepted structured result`);
     this.repo.where(this.plan, this.state.head);
@@ -455,7 +496,7 @@ class SequentialRun {
         try {
           active.work = await this.prompt(session, 'worker', 'work', active, initial);
         } catch (error) {
-          if (!active.started) throw error;
+          if (!active.started || active.question) throw error;
           const sealed = active.sealed;
           if (sealed && error instanceof ReviewInterrupted && !this.signal.aborted) {
             this.repo.where(this.plan, this.state.head);
@@ -493,12 +534,9 @@ class SequentialRun {
     }
     const candidate = this.repo.tree(this.cwd);
     guard(candidate === active.candidate, 'Candidate changed after Worker submission');
-    if (report.outcome === 'decision') {
-      guard(active.questions < this.limits.decisions, 'Developer decision cap exhausted');
-      active.questions++;
-      const { question, alternatives, consequences, recommendation } = report;
-      guard(question && alternatives && consequences && recommendation, 'Incomplete decision evidence');
-      active.question = { id: randomUUID(), text: question, alternatives, evidence: report.evidence, consequences, recommendation };
+    if (requestsDecision(report)) {
+      const consultation = report.outcome === 'dispute' ? this.boundDispute(active, report.consultationId) : undefined;
+      this.pauseForDecision(active, report, consultation, report.outcome === 'plan_change');
       throw new RunFault('Developer decision required');
     }
     if (!active.preflight) {
@@ -549,23 +587,125 @@ class SequentialRun {
     active.preflight = true;
     return failures.length ? failures : this.required(active);
   }
-  private async advise(active: Active, question: string) {
-    guard(active.consultations < this.limits.consultations, 'Advisor consultation cap exhausted');
-    active.consultations++;
+  private unresolved(active: Active) {
+    return this.state.consultationLog?.findLast(c => c.ticket === active.ticket && !c.resolution && !c.escalation);
+  }
+  private requireResolution(active: Active) {
+    guard(!this.unresolved(active), 'Record the decision for the outstanding consultation or submit a dispute bound to it');
+  }
+  private boundDispute(active: Active, consultationId: string | undefined) {
+    const pending = this.unresolved(active);
+    guard(pending && pending.id === consultationId, 'Dispute does not match the outstanding consultation');
+    return pending;
+  }
+  private candidate(active: Active, initial: string) {
+    this.repo.where(this.plan, this.state.head);
+    const tree = this.repo.tree(this.cwd);
+    guard(tree === (active.candidate ?? initial), 'Candidate changed outside the Worker');
+    return tree;
+  }
+  private recordChoice(active: Active, initial: string, decision: Choice) {
+    const { consultationId, ...choice } = decision;
+    const pending = this.unresolved(active);
+    guard(consultationId === pending?.id && (!pending || pending.advice?.outcome === 'advised'), 'No matching completed advice to resolve');
+    guard(choice.affectedTickets.every(n => this.plan.order.includes(n))
+      && (active.ticket === 'final' || choice.affectedTickets.includes(active.ticket)), 'Decision affects tickets outside the assignment or approved Run');
+    const resolution: Resolution = { ...choice, ...resolutionAlternatives(choice.choice, choice.alternatives, pending), by: 'worker',
+      tree: this.candidate(active, initial) };
+    if (pending) pending.resolution = resolution;
+    else (this.state.workerChoices ??= []).push({ ticket: active.ticket, resolution });
+    this.checkpoint();
+  }
+  private pauseForDecision(active: Active, report: Report, consultation?: Consultation, requiresReplan = false) {
+    const { question, alternatives, consequences, recommendation } = report;
+    guard(question && alternatives && consequences && recommendation, 'Incomplete decision evidence');
+    const exhausted = active.questions >= this.limits.decisions;
+    if (!exhausted) active.questions++;
+    if (consultation) consultation.escalation = exhausted ? 'Developer decision cap exhausted' : question;
+    active.question = { id: randomUUID(), text: question, alternatives, evidence: report.evidence, consequences, recommendation,
+      consultationId: consultation?.id, requiresReplan: requiresReplan || exhausted };
+    this.checkpoint();
+  }
+  private async advise(active: Active, initial: string, query: ConsultationRequest): Promise<AdviceReply> {
+    const tree = this.candidate(active, initial);
+    let consultation: Consultation;
+    if ('consultationId' in query) {
+      const pending = this.unresolved(active);
+      guard(pending && pending.id === query.consultationId && pending.tree === tree,
+        'No matching clarification or consultation on this tree');
+      if ('clarification' in query) {
+        guard(!pending.advice && pending.clarification && !pending.clarification.answer, 'Advisor clarification cap exhausted or no clarification requested');
+        pending.clarification.answer = query.clarification;
+      } else {
+        guard(!pending.advice && (!pending.clarification || pending.clarification.answer),
+          'Consultation already answered or awaiting Worker clarification');
+      }
+      consultation = pending;
+    } else {
+      const technical = query.category === 'technical';
+      if (technical) {
+        this.requireResolution(active);
+        guard(active.consultations < Math.min(2, this.limits.consultations), 'Advisor consultation cap exhausted');
+        active.consultations++;
+      }
+      consultation = { id: randomUUID(), ticket: active.ticket, tree, request: query };
+      (this.state.consultationLog ??= []).push(consultation);
+      if (!technical) {
+        this.pauseForDecision(active, { ...query, outcome: 'plan_change', question: query.questions.join('\n') }, consultation, true);
+        return { id: consultation.id, status: 'human-required' };
+      }
+    }
     this.checkpoint();
     try {
-      const tree = this.repo.tree(this.cwd);
-      this.advisor ??= await this.open('advisor');
-      const report = await this.prompt(this.advisor, 'advisor', 'advice', active, tree, question);
-      this.state.decisions.push({ id: randomUUID(), ticket: active.ticket, scope: 'task', choice: 'Advisory recommendation (not approval)',
-        reason: question, evidence: report.evidence });
-      this.checkpoint();
-      return report.evidence;
+      const report = await this.askInSession(active, consultation);
+      this.nestedFailure = undefined;
+      const id = consultation.id;
+      if (report.outcome === 'clarify' && !consultation.clarification) {
+        guard(report.question, 'Advisor clarification has no question');
+        consultation.clarification = { question: report.question, evidence: report.evidence };
+        this.checkpoint();
+        return { id, status: 'clarification', ...consultation.clarification };
+      }
+      consultation.advice = report;
+      if (report.outcome === 'advised') {
+        this.checkpoint();
+        return { id, status: 'advised', advice: structuredClone(report) };
+      }
+      const escalation = report.outcome === 'clarify' ? { ...consultation.request, ...report } : report;
+      this.pauseForDecision(active, escalation, consultation, report.outcome === 'plan_change');
+      return { id, status: 'human-required' };
     } catch (error) {
-      // A host failure in a nested SDK tool cannot be converted into a successful Worker result.
+      // A failed Advisor dispatch must not become a successful Worker result.
       this.nestedFailure = error;
       throw error;
     }
+  }
+  private async askInSession(active: Active, consultation: Consultation) {
+    const relevant = (ticket: Ticket, affected: number[] = []) => active.ticket === 'final' || ticket === active.ticket
+      || affected.includes(active.ticket) || (ticket !== 'final' && this.plan.request.groups[ticket] === this.plan.request.groups[active.ticket]);
+    const advisory: Assignment['advisory'] = { consultation,
+      history: (this.state.consultationLog ?? []).filter(c => c !== consultation && relevant(c.ticket, c.resolution?.affectedTickets)),
+      choices: (this.state.workerChoices ?? []).filter(c => relevant(c.ticket, c.resolution.affectedTickets)) };
+    if (this.advisor && !this.reusableAdvisor(this.advisor)) await this.discardAdvisor();
+    this.advisor ??= await this.open('advisor');
+    try { return await this.prompt(this.advisor, 'advisor', 'advice', active, consultation.tree, advisory); }
+    catch (error) {
+      if (!(error instanceof SessionFault || error instanceof MissingResult)) throw error;
+      await this.discardAdvisor();
+      this.advisor = await this.open('advisor');
+      return this.prompt(this.advisor, 'advisor', 'advice', active, consultation.tree, advisory);
+    }
+  }
+  private reusableAdvisor(session: Session) {
+    try {
+      const context = session.contextPercent();
+      return context != null && Number.isFinite(context) && context >= 0 && context < this.limits.reusePercent;
+    } catch { return false; }
+  }
+  private async discardAdvisor() {
+    const session = this.advisor;
+    this.advisor = undefined;
+    if (session) await this.dispose(session);
   }
   private nestedFailure?: unknown;
   private required(active: Active) {

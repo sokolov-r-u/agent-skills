@@ -3,10 +3,11 @@ import {
   type AgentSession, type ModelRuntime, type ResourceLoader, type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { AgentLoop, type Assignment, type AssignmentTools, type Host, type Session } from './controller.ts';
-import { ensure, object, text, type Model, type Role } from './plan.ts';
+import { ensure, object, type Model, type Role } from './plan.ts';
+import { askSchema, choiceSchema, parseAsk, parseChoice } from './advisor.ts';
 import { git } from './repository.ts';
 import { stageText, trackedText } from './workspace-tools.ts';
-import { bindingFields, prepareResult, resultSchema, type Operation } from './report.ts';
+import { hasBinding, prepareResult, resultSchema, type Operation } from './report.ts';
 
 // The command/UI owner supplies a read-only tracker and the exact installed SDK runtime.
 // No extension factory registers a launch tool or starts a Run in this migration slice.
@@ -54,8 +55,8 @@ const effort = (value: string): value is 'off' | 'minimal' | 'low' | 'medium' | 
   ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(value);
 
 const roleInstructions: Record<Role, string> = {
-  worker: 'Implement only the assigned ticket or integration correction. Review the frozen requirements. Stage coherent changes, then ask for independent review. In report-only mode do not implement, only report the bound tree.',
-  advisor: 'Answer the technical question using the frozen sources and read-only Git evidence. Distinguish your recommendation from developer approval.',
+  worker: 'Implement only the assigned ticket or integration correction. Investigate independently before sending a batch to ask_advisor. Use record_decision for consequential choices and outcomes, including evidence for disagreements. Use a dispute result bound to its consultationId when a dispute remains, or decision for a separate developer question. Escalate scope, architecture, access and budget changes with a plan_change result, or the corresponding ask_advisor category during work, and stop. Stage coherent changes before requesting independent review. In report-only mode do not edit or open a new consultation. If a consultation is outstanding, use its durable state to answer a clarification, resume pending advice, or record the decision before reporting the bound tree.',
+  advisor: 'Answer the batched technical questions using frozen sources, durable decision evidence and read-only Git evidence. Submit advice with alternatives, a recommendation and consequences; use clarify only for evidence you cannot obtain yourself, human_required for unresolved judgment, or plan_change for scope, architecture, access or budget changes. Advice is not developer approval.',
   standards: 'Discover the project coding standards and AGENTS.md from the Git snapshot. Review the diff for violations, explain material findings and assess test adequacy.',
   spec: 'Independently verify the submitted behavior against the frozen requirements, latest brief and exclusions. Assess missing or inadequate tests and interactions with prior deliveries, especially during final verification.',
 };
@@ -85,9 +86,15 @@ function roleAdapter(role: Role, cwd: string) {
     return assignment.mode === 'work' ? git(cwd, 'write-tree') : assignment.tree;
   }
   function tool(name: string, description: string, parameters: ToolDefinition['parameters'],
-    execute: (args: Record<string, unknown>) => unknown, operation?: Operation): ToolDefinition {
+    execute: (args: Record<string, unknown>) => unknown, operation?: Operation | 'ask' | 'choice'): ToolDefinition {
     return defineTool({ name, label: name, description, parameters,
-      prepareArguments: operation ? args => prepareResult(operation, args) : undefined,
+      prepareArguments: operation ? args => {
+        if (operation !== 'ask' && operation !== 'choice') return prepareResult(operation, args);
+        ensure(hasBinding(args), 'Malformed Advisor tool binding');
+        const valid = operation === 'ask' ? parseAsk(args) : parseChoice(args);
+        ensure(valid, 'Malformed raw Advisor tool arguments');
+        return args;
+      } : undefined,
       async execute(_id, args, signal) {
         signal?.throwIfAborted();
         active();
@@ -106,7 +113,7 @@ function roleAdapter(role: Role, cwd: string) {
     tool('submit_result', 'Submit one structured result including the exact id, role, ticket, mode and tree from the assignment.',
       resultSchema(operation[role]), args => {
         const change = active();
-        if (args.outcome !== 'blocked') change.tools.changeCandidate?.(() => {});
+        if (args.outcome !== 'blocked') change.tools.changeCandidate?.();
         change.tools.submit(args);
         change.sealed = true;
         return 'Result accepted';
@@ -120,18 +127,25 @@ function roleAdapter(role: Role, cwd: string) {
         change.tools.changeCandidate(() => stageText(cwd, args.path, args.content));
         return 'Change staged';
       }),
-    tool('ask_advisor', 'Ask the shared read-only Advisor. Return advice to this Worker, not approval.',
-      schema({ ...bindingFields, question: str }), args => {
+    tool('ask_advisor', 'Batch unresolved questions or route a plan change to the developer. For clarification pass consultationId and clarification. To continue interrupted advice on the same tree pass consultationId and resume: true. Advice is not approval.',
+      askSchema, args => {
         const ask = active().tools.askAdvisor;
-        ensure(ask && text(args.question), 'Advisor unavailable');
+        ensure(ask, 'Advisor unavailable');
         return ask(args);
-      }),
+      }, 'ask'),
+    tool('record_decision', 'Record a consequential choice, rejected alternatives and observed outcome. Include consultationId to resolve advice; disagree with evidence or submit a developer dispute result with the same consultationId if unresolved.',
+      choiceSchema, args => {
+        const record = active().tools.recordDecision;
+        ensure(record, 'Decision recording unavailable');
+        record(args);
+        return 'Decision recorded';
+      }, 'choice'),
     tool('request_review', 'Seal the current staged tree. Run approved checks and fresh independent reviews; return findings.',
       resultSchema('requestReview'), args => {
         const change = active();
         const request = change.tools.requestReview;
         ensure(request && !change.sealed, 'Review unavailable');
-        change.tools.changeCandidate?.(() => {});
+        change.tools.changeCandidate?.();
         change.sealed = true;
         return request(args).catch(error => { change.sealed = false; throw error; });
       }, 'requestReview'),
@@ -142,9 +156,12 @@ function roleAdapter(role: Role, cwd: string) {
       id: session.sessionId,
       contextPercent: () => session.getContextUsage()?.percent ?? null,
       close: () => session.dispose(),
-      prepare(mode) {
+      prepare(mode, tools) {
         ensure(!current, 'Pi session is already running');
-        const names = (mode === 'work' ? definitions : read).map(t => t.name);
+        const names = read.map(t => t.name);
+        if (tools.askAdvisor) names.push('ask_advisor');
+        if (tools.recordDecision) names.push('record_decision');
+        if (mode === 'work') names.push('stage_text', 'request_review');
         session.setActiveToolsByName(names);
         const actual = [...session.getActiveToolNames()].sort();
         ensure(actual.join() === [...names].sort().join(), 'Pi tool allowlist mismatch');

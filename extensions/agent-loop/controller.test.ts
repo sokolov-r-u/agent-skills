@@ -77,13 +77,55 @@ function stage(f: ReturnType<typeof fixture>, file: string, value: string) {
   f.git(['add', '--', file], f.request.worktree);
 }
 
+const technicalQuestion = {
+  category: 'technical', questions: ['How to verify?', 'Which evidence is stable?'], evidence: 'Inspected the frozen fixture',
+  alternatives: ['Read the staged file', 'Check the base'], recommendation: 'Read the staged file', consequences: 'Test observes the bound tree',
+};
+
+const technicalAdvice = { outcome: 'advised', evidence: 'The file contains the fixture',
+  recommendation: technicalQuestion.recommendation, alternatives: technicalQuestion.alternatives, consequences: 'Check the exact tree' };
+const technicalChoice = { choice: 'Check the base', evidence: 'Base already verifies this invariant',
+  alternatives: technicalQuestion.alternatives, consequences: 'No additional work', outcome: 'Verified in base' };
+
+test('related tickets reuse one read-only Advisor and preserve an evidenced disagreement', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.groups[2] = 'A';
+  const dispatch = sessions(f, async (a, tools) => {
+    if (a.role !== 'worker') {
+      assert.deepEqual(Object.keys(tools), ['submit']);
+      if (a.role !== 'advisor') {
+        assert.equal(a.advisory, undefined);
+        return tools.submit({ ...binding(a), ...accepted });
+      }
+      assert.deepEqual(a.advisory?.consultation.request, technicalQuestion);
+      if (a.ticket === 2) assert.equal(a.advisory?.history[0].resolution?.choice, 'Check the base');
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
+    const advice = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+    assert.equal(advice.status, 'advised');
+    await assert.rejects(() => tools.requestReview!({ ...binding(a), outcome: 'satisfied', evidence: 'Premature' }), /record.*decision/i);
+    tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: advice.id, affectedTickets: [a.ticket] });
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Requirement already met' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(new Set(dispatch.filter(d => d.role === 'advisor').map(d => d.id)).size, 1);
+  assert.equal(result.consultationLog?.length, 2);
+  const first = f.loop.inspect(plan.digest)?.consultationLog?.[0];
+  assert.equal(first?.advice?.recommendation, 'Read the staged file');
+  assert.deepEqual(first?.resolution?.rejected, ['Read the staged file']);
+  assert.deepEqual(first?.resolution?.affectedTickets, [1]);
+  assert.equal(first?.resolution?.outcome, 'Verified in base');
+});
+
 test('related Worker reuse, independent reviews and bounded corrections deliver in approved order', async (t: TestContext) => {
   const f = fixture(t);
   f.request.tickets.push(3);
   f.request.groups[3] = 'A';
   f.sources.get(3)!.blockers.push(1, 2);
   const dispatch = sessions(f, async (a, tools) => {
-    if (a.role === 'advisor') return tools.submit({ ...binding(a), outcome: 'advised', evidence: 'Use synthetic evidence' });
+    if (a.role === 'advisor') return tools.submit({ ...binding(a), ...technicalAdvice });
     if (a.role !== 'worker') {
       assert.equal(tools.requestReview, undefined);
       assert.equal(tools.askAdvisor, undefined);
@@ -93,7 +135,11 @@ test('related Worker reuse, independent reviews and bounded corrections deliver 
       return tools.submit({ ...binding(a), ...accepted });
     }
     if (a.ticket === 2) return tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Already present in base' });
-    if (!a.findings.length) assert.equal(await tools.askAdvisor!({ ...binding(a), question: 'How to verify?' }), 'Use synthetic evidence');
+    if (!a.findings.length) {
+      const reply = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+      assert.equal(reply.status, 'advised');
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [a.ticket] });
+    }
     stage(f, `${a.ticket}.txt`, a.findings.length ? 'corrected' : 'first');
     const findings = await tools.requestReview!({ ...binding(a), outcome: 'ready', evidence: 'Staged candidate' });
     assert.deepEqual(findings, a.ticket === 1 && !a.findings.length ? ['Fix the candidate'] : []);
@@ -114,14 +160,177 @@ test('related Worker reuse, independent reviews and bounded corrections deliver 
   assert.equal(f.git(['remote', 'get-url', 'origin']), 'https://github.com/test/disposable.git');
 });
 
-test('lost commit response is reconciled once and report-only retry does not edit', async (t: TestContext) => {
+test('a Run that decides independently never opens an Advisor', async (t: TestContext) => {
   const f = fixture(t);
+  sessions(f, async (a, tools) => {
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    tools.recordDecision!({ ...binding(a), ...technicalChoice, affectedTickets: [a.ticket] });
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Already present in base' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.ok(!f.calls.includes('advisor'));
+  assert.deepEqual(result.workerChoices?.map(c => c.ticket), [1, 2]);
+});
+
+test('a lost Advisor is replaced on the same approved model with durable related evidence', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.groups[2] = 'A';
+  let lost = false;
+  const dispatch = sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') {
+      if (a.ticket === 2) {
+        assert.equal(a.advisory?.history[0].resolution?.outcome, 'Verified in base');
+        assert.equal(a.advisory?.history[0].advice?.recommendation, technicalAdvice.recommendation);
+        if (!lost) { lost = true; throw new Error('SDK session lost'); }
+      }
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    const reply = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+    tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [a.ticket] });
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Verified in base' });
+  });
+  const open = f.host.open;
+  f.host.open = async (role, choice, ...rest) => {
+    if (role === 'advisor') assert.deepEqual(choice, f.request.roles.advisor);
+    return open(role, choice, ...rest);
+  };
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  const advisor = dispatch.filter(d => d.role === 'advisor');
+  assert.equal(advisor.length, 3);
+  assert.equal(advisor[0].id, advisor[1].id);
+  assert.notEqual(advisor[1].id, advisor[2].id);
+  assert.equal(result.consultationLog?.length, 2);
+});
+
+test('a stale Advisor is retired before dispatch and its replacement sees the decision log', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.groups[2] = 'A';
+  let stale = false;
+  const dispatch = sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') {
+      if (a.ticket === 2) assert.equal(a.advisory?.history[0].resolution?.choice, technicalChoice.choice);
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    const reply = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+    tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [a.ticket] });
+    stale = true;
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Verified in base' });
+  });
+  const open = f.host.open;
+  let firstAdvisor: string | undefined;
+  f.host.open = async (...args) => {
+    const session = await open(...args);
+    if (args[0] !== 'advisor') return session;
+    firstAdvisor ??= session.id;
+    return { ...session, contextPercent: () => stale && session.id === firstAdvisor ? null : 10 };
+  };
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(new Set(dispatch.filter(d => d.role === 'advisor').map(d => d.id)).size, 2);
+});
+
+test('clarification stays in the same consultation and the third batch cannot dispatch', async (t: TestContext) => {
+  const f = fixture(t);
+  const dispatch = sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') {
+      const c = a.advisory!.consultation;
+      if (!a.advisory!.history.length && !c.clarification) {
+        return tools.submit({ ...binding(a), outcome: 'clarify', question: 'Which fixture?', evidence: 'Two fixtures exist' });
+      }
+      if (!a.advisory!.history.length) assert.equal(c.clarification?.answer, 'The fixture in the frozen tree');
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    if (a.ticket === 1) {
+      const ask = tools.askAdvisor!;
+      const initial = await ask({ ...binding(a), ...technicalQuestion });
+      assert.equal(initial.status, 'clarification');
+      assert.throws(() => tools.changeCandidate!(() => assert.fail('pending advice did not fence the tree')), /Candidate is bound/);
+      await assert.rejects(() => ask({ ...binding(a), consultationId: 'stale', clarification: 'Wrong batch' }), /No matching clarification/);
+      const answer = { ...binding(a), consultationId: initial.id, clarification: 'The fixture in the frozen tree' };
+      const advice = await ask(answer);
+      assert.equal(advice.id, initial.id);
+      await assert.rejects(() => ask(answer), /clarification cap exhausted/);
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: advice.id, affectedTickets: [1] });
+      const second = await ask({ ...binding(a), ...technicalQuestion });
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: second.id, affectedTickets: [1] });
+      await assert.rejects(() => ask({ ...binding(a), ...technicalQuestion }), /consultation cap exhausted/);
+    }
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Verified in base' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(dispatch.filter(d => d.role === 'advisor').length, 3);
+  assert.equal(result.consultationLog?.length, 2);
+});
+
+test('an unresolved dispute pauses and only a bound developer decision can resolve it', async (t: TestContext) => {
+  const f = fixture(t);
+  sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') return tools.submit({ ...binding(a), ...technicalAdvice });
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    if (a.ticket === 1 && !a.decisions.length) {
+      const advice = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+      return tools.submit({ ...binding(a), outcome: 'dispute', consultationId: advice.id, question: 'Which verification approach should prevail?',
+        alternatives: [technicalChoice.choice, 'Defer the verification'], evidence: 'The sources disagree about the stable invariant',
+        recommendation: technicalChoice.choice, consequences: technicalQuestion.consequences });
+    }
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Verified in base' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const paused = await f.loop.start(plan, plan.digest);
+  assert.equal(paused.phase, 'paused', paused.reason);
+  assert.equal(paused.outcomes.length, 0);
+  await assert.rejects(() => f.loop.resume(plan.digest, plan.digest), /matching developer decision/);
+  const result = await f.loop.resume(plan.digest, plan.digest, { id: paused.active!.question!.id, choice: technicalChoice.choice, reason: 'Stable invariant' });
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(result.consultationLog?.[0].resolution?.by, 'developer');
+  assert.deepEqual(result.consultationLog?.[0].resolution?.rejected, ['Defer the verification']);
+});
+
+test('material decisions bypass the Advisor, fence the Worker and cannot resume the old plan', async (t: TestContext) => {
+  const f = fixture(t);
+  const dispatch = sessions(f, async (a, tools) => {
+    assert.equal(a.role, 'worker');
+    const reply = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion, category: 'access' });
+    assert.equal(reply.status, 'human-required');
+    assert.throws(() => tools.changeCandidate!(() => assert.fail('edit was allowed')), /No edits authorized/);
+    await assert.rejects(() => tools.requestReview!({ ...binding(a), outcome: 'satisfied', evidence: 'Not authorized' }), /assignment binding/);
+  });
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'paused', result.reason);
+  assert.deepEqual(dispatch.map(d => d.role), ['worker']);
+  const question = result.active!.question!;
+  await assert.rejects(() => f.loop.resume(plan.digest, plan.digest, { id: question.id, choice: question.recommendation, reason: 'Approve' }), /revised approved plan/);
+});
+
+test('lost commit response is reconciled once, restoring Advisor evidence without replaying edits', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.groups[2] = 'A';
   let lost = false;
   f.host.afterCommit = () => { if (!lost) { lost = true; throw new Error('lost acknowledgement'); } };
   const dispatch = sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') {
+      if (a.ticket === 2) assert.equal(a.advisory?.history[0].resolution?.choice, technicalChoice.choice);
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
     if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
-    if (a.ticket === 2) return tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Already satisfied' });
-    if (a.mode === 'work') { stage(f, 'one', 'one candidate'); return; }
+    if (a.mode === 'work') {
+      const reply = await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [a.ticket] });
+      if (a.ticket === 2) return tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Already satisfied' });
+      stage(f, 'one', 'one candidate');
+      return;
+    }
     assert.equal(a.mode, 'report-only');
     assert.equal(tools.requestReview, undefined);
     tools.submit({ ...binding(a), outcome: 'ready', evidence: 'Recovered report only' });
@@ -132,6 +341,7 @@ test('lost commit response is reconciled once and report-only retry does not edi
   assert.equal((await new AgentLoop(f.cwd, f.host).resume(plan.digest, plan.digest)).phase, 'completed');
   assert.equal(f.git(['rev-list', '--count', `${f.request.base}..HEAD`], f.request.worktree), '1');
   assert.deepEqual(dispatch.filter(d => d.ticket === 1 && d.role === 'worker').map(d => d.mode), ['work', 'report-only']);
+  assert.equal(new Set(dispatch.filter(d => d.role === 'advisor').map(d => d.id)).size, 2);
 });
 
 test('cycle, missing source and internal dependencies without opt-in never dispatch', async (t: TestContext) => {
@@ -661,6 +871,136 @@ test('a successful approved check may leave a child that needs time to exit afte
   const result = await f.loop.start(plan, plan.digest);
   assert.equal(result.phase, 'completed', result.reason);
   assert.equal(result.checkGroup, undefined);
+});
+
+test('an Advisor escalation binds the developer decision before the Worker settles', async (t: TestContext) => {
+  const f = fixture(t);
+  sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') return tools.submit({ ...binding(a), ...technicalAdvice, outcome: 'human_required', question: 'Which invariant applies?' });
+    assert.equal(a.role, 'worker');
+    assert.equal((await tools.askAdvisor!({ ...binding(a), ...technicalQuestion })).status, 'human-required');
+    stage(f, 'external', 'edited outside the fenced Worker');
+  });
+  const plan = await f.loop.prepare(f.request);
+  const paused = await f.loop.start(plan, plan.digest);
+  assert.equal(paused.phase, 'paused', paused.reason);
+  const question = paused.active!.question!;
+  await assert.rejects(() => f.loop.resume(plan.digest, plan.digest,
+    { id: question.id, choice: question.recommendation, reason: 'Choose the stated invariant' }), /Candidate changed while waiting for decision/);
+  assert.equal(f.git(['diff', '--cached', '--name-only'], f.request.worktree), 'external');
+});
+
+test('report-only recovery resumes the bound consultation without a new batch or another edit', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.tickets = [1]; f.request.groups = { 1: 'A' };
+  f.request.limits.consultations = 1;
+  let recover = false;
+  sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') {
+      if (!recover) throw new Error('SDK unavailable');
+      assert.deepEqual(a.advisory?.consultation.request.questions, technicalQuestion.questions);
+      return tools.submit({ ...binding(a), ...technicalAdvice });
+    }
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    if (a.mode === 'work') {
+      tools.changeCandidate!(() => stage(f, 'candidate', 'staged once'));
+      await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+      assert.fail('Advisor unexpectedly returned');
+    }
+    assert.equal(a.mode, 'report-only');
+    assert.equal(tools.changeCandidate, undefined);
+    assert.equal(tools.requestReview, undefined);
+    const pending = a.consultations?.[0];
+    assert.ok(pending);
+    await assert.rejects(() => tools.askAdvisor!({ ...binding(a), ...technicalQuestion }), /report-only/i);
+    const reply = await tools.askAdvisor!({ ...binding(a), consultationId: pending.id, resume: true });
+    assert.equal(reply.id, pending.id);
+    tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [1] });
+    tools.submit({ ...binding(a), outcome: 'ready', evidence: 'Recovered report only' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const interrupted = await f.loop.start(plan, plan.digest);
+  assert.equal(interrupted.phase, 'interrupted', interrupted.reason);
+  assert.equal(interrupted.active?.consultations, 1);
+  recover = true;
+  const result = await new AgentLoop(f.cwd, f.host).resume(plan.digest, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(result.consultationLog?.length, 1);
+  assert.equal(result.consultationLog?.[0].resolution?.choice, technicalChoice.choice);
+  assert.equal(f.git(['show', 'HEAD:candidate'], f.request.worktree), 'staged once');
+});
+
+test('a separate developer decision does not resolve advice on the same ticket', async (t: TestContext) => {
+  const f = fixture(t);
+  sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') return tools.submit({ ...binding(a), ...technicalAdvice });
+    if (a.role !== 'worker') return tools.submit({ ...binding(a), ...accepted });
+    if (a.ticket === 1 && !a.decisions.length) {
+      await tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+      return tools.submit({ ...binding(a), outcome: 'decision', question: 'Use label A or B?', alternatives: ['A', 'B'],
+        evidence: 'Label naming is independent from verification', recommendation: 'A', consequences: 'Selects an output label' });
+    }
+    if (a.ticket === 1) {
+      const pending = a.consultations?.[0];
+      assert.ok(pending && !pending.resolution && !pending.escalation);
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: pending.id, affectedTickets: [1] });
+    }
+    tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Already met in base' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const paused = await f.loop.start(plan, plan.digest);
+  assert.equal(paused.phase, 'paused', paused.reason);
+  const result = await f.loop.resume(plan.digest, plan.digest, { id: paused.active!.question!.id, choice: 'A', reason: 'Existing naming convention' });
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.equal(result.consultationLog?.[0].resolution?.by, 'worker');
+});
+
+test('report-only plan escalation survives a failed Worker prompt without dispatching an Advisor', async (t: TestContext) => {
+  const f = fixture(t);
+  sessions(f, async (a, tools) => {
+    assert.equal(a.role, 'worker');
+    if (a.mode === 'work') return; // Force report-only recovery of this assignment.
+    assert.equal(a.mode, 'report-only');
+    assert.equal(tools.askAdvisor, undefined);
+    tools.submit({ ...binding(a), outcome: 'plan_change', question: 'Can the approved access change?',
+      evidence: 'Verification needs a dependency not allowed by the plan', recommendation: 'Keep access unchanged',
+      alternatives: ['Keep access unchanged', 'Approve a revised plan'], consequences: 'Existing plan cannot verify the result' });
+    throw new Error('SDK failed after accepting plan change');
+  });
+  const plan = await f.loop.prepare(f.request);
+  const paused = await f.loop.start(plan, plan.digest);
+  assert.equal(paused.phase, 'paused', paused.reason);
+  assert.deepEqual(f.calls, ['worker']);
+  await assert.rejects(() => new AgentLoop(f.cwd, f.host).resume(plan.digest, plan.digest), /revised approved plan/);
+  const question = paused.active!.question!;
+  await assert.rejects(() => f.loop.resume(plan.digest, plan.digest,
+    { id: question.id, choice: question.recommendation, reason: 'Do not expand access' }), /revised approved plan/);
+});
+
+test('final correction has its own consultation limit shared across rounds', async (t: TestContext) => {
+  const f = fixture(t);
+  f.request.tickets = [1]; f.request.groups = { 1: 'A' };
+  f.request.limits.finalCorrections = 2;
+  const dispatch = sessions(f, async (a, tools) => {
+    if (a.role === 'advisor') return tools.submit({ ...binding(a), ...technicalAdvice });
+    if (a.role !== 'worker') {
+      const required = a.ticket === 'final' && a.role === 'spec' && a.round < 2 ? ['Fix integration'] : [];
+      return tools.submit({ ...binding(a), ...accepted, required });
+    }
+    const ask = () => tools.askAdvisor!({ ...binding(a), ...technicalQuestion });
+    if (a.ticket === 'final' && a.round === 2) await assert.rejects(ask, /consultation cap exhausted/);
+    else for (let i = 0; i < 2; i++) {
+      const reply = await ask();
+      tools.recordDecision!({ ...binding(a), ...technicalChoice, consultationId: reply.id, affectedTickets: [1] });
+    }
+    if (a.ticket === 1) return tools.submit({ ...binding(a), outcome: 'satisfied', evidence: 'Existing behavior' });
+    tools.changeCandidate!(() => stage(f, 'candidate', `final round ${a.round}`));
+    tools.submit({ ...binding(a), outcome: 'ready', evidence: 'Fixed integration' });
+  });
+  const plan = await f.loop.prepare(f.request);
+  const result = await f.loop.start(plan, plan.digest);
+  assert.equal(result.phase, 'completed', result.reason);
+  assert.deepEqual(dispatch.filter(d => d.role === 'advisor').map(d => d.ticket), [1, 1, 'final', 'final']);
 });
 
 test('a review request that contradicts Git cannot become a durable sealed report', async (t: TestContext) => {
